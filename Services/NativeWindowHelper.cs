@@ -52,6 +52,9 @@ public static class NativeWindowHelper
     [DllImport("user32.dll", CharSet = CharSet.Auto)]
     private static extern int GetClassName(IntPtr hWnd, System.Text.StringBuilder lpClassName, int nMaxCount);
 
+    [DllImport("user32.dll")]
+    private static extern bool SetForegroundWindow(IntPtr hWnd);
+
     public static void ConfigureOverlayStyle(Window window)
     {
         var handle = new WindowInteropHelper(window).Handle;
@@ -60,6 +63,23 @@ public static class NativeWindowHelper
         int exStyle = GetWindowLong(handle, GWL_EXSTYLE);
         exStyle |= WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE;
         SetWindowLong(handle, GWL_EXSTYLE, exStyle);
+    }
+
+    /// <summary>
+    /// Temporarily allows keyboard focus when typing inside Quick Notes, then restores WS_EX_NOACTIVATE.
+    /// </summary>
+    public static void SetAllowKeyboardFocus(Window window, bool allowFocus)
+    {
+        var handle = new WindowInteropHelper(window).Handle;
+        if (handle == IntPtr.Zero) return;
+
+        int exStyle = GetWindowLong(handle, GWL_EXSTYLE);
+        exStyle = allowFocus ? (exStyle & ~WS_EX_NOACTIVATE) : (exStyle | WS_EX_NOACTIVATE);
+        SetWindowLong(handle, GWL_EXSTYLE, exStyle);
+        if (allowFocus)
+        {
+            SetForegroundWindow(handle);
+        }
     }
 
     public static void EnforceTopmost(Window window)

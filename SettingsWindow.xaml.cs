@@ -48,11 +48,14 @@ public partial class SettingsWindow : Window
 
         LockPosCheck.IsChecked = _settings.LockPosition;
         AutoHideFsCheck.IsChecked = _settings.AutoHideOnFullscreen;
-        BassGlowCheck.IsChecked = _settings.BassGlowBorder;
+        LiveLyricsCheck.IsChecked = _settings.ShowLiveLyrics;
+        SystemHudCheck.IsChecked = _settings.ShowSystemLiveHud;
         ShowIdleWpCheck.IsChecked = _settings.ShowIdleWallpaper;
+        ShowWeatherCheck.IsChecked = _settings.ShowWeather;
         StartupCheck.IsChecked = _getStartupEnabled();
 
         GreetingTextBox.Text = _settings.IdleGreeting;
+        WeatherCityTextBox.Text = _settings.WeatherCity;
         UpdateWallpaperPathLabel();
         UpdateSliderLabels();
         HighlightActiveSegmentButtons();
@@ -98,6 +101,7 @@ public partial class SettingsWindow : Window
         StyleGroup(new[] { ScaleCompactBtn, ScaleStandardBtn, ScaleLargeBtn }, _settings.ScalePreset);
         StyleGroup(new[] { VizBars5Btn, VizMirror7Btn, VizWave9Btn }, _settings.VisualizerStyle);
         StyleGroup(new[] { ColorArtBtn, ColorRainbowBtn, ColorCustomBtn }, _settings.VisualizerColorMode);
+        StyleGroup(new[] { BorderAuroraBtn, BorderBassBtn, BorderMinimalBtn }, _settings.BorderStyle);
     }
 
     private void PushLiveChanges()
@@ -143,6 +147,17 @@ public partial class SettingsWindow : Window
         }
     }
 
+    private void BorderStyleBtn_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is System.Windows.Controls.Button b && b.Tag is string style)
+        {
+            _settings.BorderStyle = style;
+            _settings.BassGlowBorder = style != "Minimal";
+            HighlightActiveSegmentButtons();
+            PushLiveChanges();
+        }
+    }
+
     private void SwatchBtn_Click(object sender, RoutedEventArgs e)
     {
         if (sender is System.Windows.Controls.Button b && b.Tag is string hex)
@@ -174,8 +189,10 @@ public partial class SettingsWindow : Window
         if (_loading) return;
         _settings.LockPosition = LockPosCheck.IsChecked == true;
         _settings.AutoHideOnFullscreen = AutoHideFsCheck.IsChecked == true;
-        _settings.BassGlowBorder = BassGlowCheck.IsChecked == true;
+        _settings.ShowLiveLyrics = LiveLyricsCheck.IsChecked == true;
+        _settings.ShowSystemLiveHud = SystemHudCheck.IsChecked == true;
         _settings.ShowIdleWallpaper = ShowIdleWpCheck.IsChecked == true;
+        _settings.ShowWeather = ShowWeatherCheck.IsChecked == true;
         PushLiveChanges();
     }
 
@@ -186,12 +203,19 @@ public partial class SettingsWindow : Window
         PushLiveChanges();
     }
 
+    private void WeatherCityTextBox_TextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e)
+    {
+        if (_loading) return;
+        _settings.WeatherCity = WeatherCityTextBox.Text;
+        PushLiveChanges();
+    }
+
     private void PickWallpaperBtn_Click(object sender, RoutedEventArgs e)
     {
         var dlg = new Microsoft.Win32.OpenFileDialog
         {
-            Title = "Chọn ảnh nền trạng thái chờ cho Dynamic Island",
-            Filter = "Ảnh (*.png;*.jpg;*.jpeg;*.webp;*.bmp)|*.png;*.jpg;*.jpeg;*.webp;*.bmp|Tất cả file (*.*)|*.*"
+            Title = "Chọn ảnh hoặc Video MP4 nền trạng thái chờ",
+            Filter = "Ảnh & Video (*.mp4;*.wmv;*.gif;*.png;*.jpg;*.jpeg;*.webp;*.bmp)|*.mp4;*.wmv;*.gif;*.png;*.jpg;*.jpeg;*.webp;*.bmp|Tất cả file (*.*)|*.*"
         };
         if (dlg.ShowDialog() == true)
         {
@@ -200,6 +224,25 @@ public partial class SettingsWindow : Window
             ShowIdleWpCheck.IsChecked = true;
             UpdateWallpaperPathLabel();
             PushLiveChanges();
+        }
+    }
+
+    private void UseFurinaVideoBtn_Click(object sender, RoutedEventArgs e)
+    {
+        string localMp4 = Path.Combine(SettingsService.AppDataDir, "furina_idle.mp4");
+        if (File.Exists(localMp4))
+        {
+            _settings.IdleWallpaperPath = localMp4;
+            _settings.ShowIdleWallpaper = true;
+            ShowIdleWpCheck.IsChecked = true;
+            UpdateWallpaperPathLabel();
+            PushLiveChanges();
+        }
+        else
+        {
+            System.Windows.MessageBox.Show(
+                "Không tìm thấy video Furina trên máy này. Hãy bấm 'Chọn ảnh / MP4...' để chọn video MP4 hoặc ảnh bất kỳ!",
+                "Dynamic Island", MessageBoxButton.OK, MessageBoxImage.Information);
         }
     }
 
@@ -261,7 +304,11 @@ public partial class SettingsWindow : Window
         _settings.VisualizerColorMode = fresh.VisualizerColorMode;
         _settings.CustomAccentHex = fresh.CustomAccentHex;
         _settings.VisualizerSensitivity = fresh.VisualizerSensitivity;
+        _settings.BorderStyle = fresh.BorderStyle;
         _settings.BassGlowBorder = fresh.BassGlowBorder;
+        _settings.ShowLiveLyrics = fresh.ShowLiveLyrics;
+        _settings.ShowSystemLiveHud = fresh.ShowSystemLiveHud;
+        _settings.ShowWeather = fresh.ShowWeather;
         _settings.ShowIdleWallpaper = fresh.ShowIdleWallpaper;
         _settings.PomodoroFocusMinutes = fresh.PomodoroFocusMinutes;
         _settings.PomodoroBreakMinutes = fresh.PomodoroBreakMinutes;

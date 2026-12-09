@@ -10,11 +10,11 @@ using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using Microsoft.Win32;
 using WindowsDynamicIsland.Models;
 using WindowsDynamicIsland.Services;
 using Color = System.Windows.Media.Color;
 using Forms = System.Windows.Forms;
-using MediaBrush = System.Windows.Media.Brush;
 
 namespace WindowsDynamicIsland;
 
@@ -31,10 +31,15 @@ public partial class MainWindow : Window
     private readonly CoreAudioService _audioService = new();
     private readonly AudioSpectrumService _spectrumService = new();
     private readonly SystemMonitorService _systemMonitor = new();
+    private readonly LyricsService _lyricsService = new();
+    private readonly WeatherService _weatherService = new();
+    private readonly ClipboardHistoryService _clipboardService = new();
 
     private readonly DispatcherTimer _animTimer;
     private readonly DispatcherTimer _collapseDelayTimer;
     private readonly DispatcherTimer _volumeHudTimer;
+    private readonly DispatcherTimer _systemHudTimer;
+    private readonly DispatcherTimer _noteSaveTimer;
     private readonly DispatcherTimer _slowTimer;
 
     private AppSettings _settings;
@@ -42,30 +47,52 @@ public partial class MainWindow : Window
     private ActiveAudioAppInfo? _fallbackAudioApp;
     private BitmapImage? _idleWallpaperImage;
     private string _loadedIdleWallpaperPath = "";
+    private bool _idleWallpaperIsVideo;
+    private bool _isVideoPlaying;
 
+    // Live Lyrics state
+    private string _lastLyricsTrackKey = "";
+    private LyricsResult? _currentLyrics;
+    private string _lastDisplayedLyric = "";
+
+    // Visual & interaction state
     private IslandVisualState _currentState = IslandVisualState.IdlePill;
-    private int _activeTab; // 0 = Music/Home, 1 = File Shelf, 2 = Pomodoro, 3 = System
+    private int _activeTab; // 0 = Nhạc, 1 = File, 2 = Học, 3 = Ghi chú, 4 = Máy
     private bool _isHovered;
     private bool _isPinnedOpen;
+    private bool _isEditingNote;
     private bool _isExternalFileDragging;
     private bool _isVolumeHudVisible;
+    private bool _isSystemHudVisible;
+    private Color _systemHudBorderColor = Color.FromRgb(74, 222, 128);
     private bool _isManuallyHidden;
     private DateTime _lastMediaActiveAt = DateTime.MinValue;
     private DateTime _lastAudioPeakAt = DateTime.MinValue;
     private double _smoothedPeak;
     private double _rainbowPhase;
+    private double _auroraAngle;
     private Color _artworkAccent = Color.FromRgb(96, 165, 250);
     private double _lastClipW = -1;
     private double _lastClipH = -1;
-    private float _cachedMasterVol = 0.5f;
+
+    // Hardware volume / power change tracking for System Live Activities HUD
+    private float _cachedMasterVol = -1f;
     private bool _cachedMasterMuted;
+    private bool? _lastPowerOnline;
+    private bool _lowBatteryAlertShown;
     private int _slowTickCounter;
     private bool _isHighFreqTimer = true;
+    private bool _isSamplingSystem;
 
     // Dynamic 5 / 7 / 9 FFT bars
     private readonly List<Border> _compactEqBars = new();
     private readonly List<Border> _expandedEqBars = new();
     private string _builtVisualizerStyle = "";
+
+    // Zero-allocation border brushes (Solid + Rotating Apple Intelligence Aurora Gradient)
+    private readonly SolidColorBrush _solidBorderBrush = new(Color.FromArgb(56, 255, 255, 255));
+    private readonly RotateTransform _auroraRotate = new(0, 0.5, 0.5);
+    private readonly LinearGradientBrush _auroraBorderBrush;
 
     // Pomodoro state
     private bool _pomoRunning;
@@ -74,7 +101,7 @@ public partial class MainWindow : Window
     private int _pomoRemainingSeconds = 25 * 60;
     private DateTime _pomoFlashUntilUtc = DateTime.MinValue;
 
-    // Drag-to-move window state (direct Win32 physical pixels -> 120fps silky smooth)
+    // Direct Win32 1:1 Dragging
     private IntPtr _windowHandle;
     private bool _isPointerDown;
     private bool _isDragging;
@@ -82,10 +109,8 @@ public partial class MainWindow : Window
     private int _dragStartWinX;
     private int _dragStartWinY;
     private int _dragWinWidthPx;
-    private readonly SolidColorBrush _borderBrush = new(Color.FromArgb(56, 255, 255, 255));
-    private bool _isSamplingSystem;
 
-    // Drag-out state for File Shelf tiles
+    // File Shelf drag-out
     private System.Windows.Point _shelfDragStart;
     private string? _shelfDragFilePath;
 
@@ -98,29 +123,51 @@ public partial class MainWindow : Window
         _settings = settings;
         InitializeComponent();
 
-        IslandShell.BorderBrush = _borderBrush;
+        _auroraBorderBrush = new LinearGradientBrush
+        {
+            StartPoint = new System.Windows.Point(0, 0),
+            EndPoint = new System.Windows.Point(1, 1),
+            RelativeTransform = _auroraRotate,
+            GradientStops = new GradientStopCollection
+            {
+                new(Color.FromRgb(96, 165, 250), 0.00),
+                new(Color.FromRgb(167, 139, 250), 0.28),
+                new(Color.FromRgb(251, 113, 133), 0.55),
+                new(Color.FromRgb(56, 189, 248), 0.80),
+                new(Color.FromRgb(96, 165, 250), 1.00)
+            }
+        };
+
+        IslandShell.BorderBrush = _solidBorderBrush;
         IslandContentGrid.SizeChanged += (_, _) => UpdateRoundedClip();
 
         SourceInitialized += (_, _) =>
         {
             _windowHandle = new WindowInteropHelper(this).Handle;
             NativeWindowHelper.ConfigureOverlayStyle(this);
+            _clipboardService.Attach(this);
             RestoreSavedOrDefaultPosition();
         };
 
         Loaded += async (_, _) =>
         {
+            QuickNoteBox.Text = _settings.QuickNoteText ?? "";
             ApplySettings(_settings, persist: false);
             RestoreSavedOrDefaultPosition();
-            UpdateClockAndBattery();
-            UpdateVolumeDisplay();
+            UpdateClockAndBattery(triggerHud: false);
+            UpdateVolumeDisplay(triggerHud: false);
             RebuildShelfUi();
+            RebuildClipboardUi();
             UpdatePomodoroUi();
-            SelectTab(0);
+            SelectTab(0, animate: false);
             UpdateRoundedClip(force: true);
 
+            _clipboardService.HistoryChanged += () => Dispatcher.BeginInvoke(RebuildClipboardUi);
             _mediaService.SnapshotUpdated += OnSmtcSnapshotUpdated;
+            SystemEvents.PowerModeChanged += OnPowerModeChanged;
+
             await _mediaService.InitializeAsync();
+            _ = RefreshWeatherAsync(force: true);
         };
 
         _animTimer = new DispatcherTimer(DispatcherPriority.Render)
@@ -130,22 +177,40 @@ public partial class MainWindow : Window
         _animTimer.Tick += OnAnimationTick;
         _animTimer.Start();
 
-        _collapseDelayTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(350) };
+        _collapseDelayTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(360) };
         _collapseDelayTimer.Tick += (_, _) =>
         {
             _collapseDelayTimer.Stop();
-            if (!_isHovered && !_isPinnedOpen && !_isExternalFileDragging)
+            if (!_isHovered && !_isPinnedOpen && !_isExternalFileDragging && !_isEditingNote)
             {
                 EvaluateVisualState();
             }
         };
 
-        _volumeHudTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1350) };
+        _volumeHudTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1500) };
         _volumeHudTimer.Tick += (_, _) =>
         {
             _volumeHudTimer.Stop();
             _isVolumeHudVisible = false;
             ApplyActiveViewVisibility();
+        };
+
+        _systemHudTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(3200) };
+        _systemHudTimer.Tick += (_, _) =>
+        {
+            _systemHudTimer.Stop();
+            _isSystemHudVisible = false;
+            ApplyActiveViewVisibility();
+            AnimateToCurrentStateSize(isExpanding: false);
+        };
+
+        _noteSaveTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+        _noteSaveTimer.Tick += (_, _) =>
+        {
+            _noteSaveTimer.Stop();
+            _settings.QuickNoteText = QuickNoteBox.Text;
+            SettingsService.Save(_settings);
+            NoteSavedHint.Text = "Đã lưu ✓";
         };
 
         _slowTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
@@ -158,37 +223,50 @@ public partial class MainWindow : Window
         _settings = updated;
         if (persist) SettingsService.Save(_settings);
 
-        // Backdrop blur & scrim darkness
+        // Blur & Scrim
         BackdropBlurEffect.Radius = Math.Clamp(_settings.BackdropBlurRadius, 0, 36);
-        double dark = Math.Clamp(_settings.BackdropDarkness, 0.18, 0.94);
-        byte aTop = (byte)Math.Clamp(dark * 0.72 * 255, 0, 255);
-        byte aMid = (byte)Math.Clamp(dark * 1.00 * 255, 0, 255);
-        byte aBot = (byte)Math.Clamp(dark * 1.18 * 255, 0, 255);
-        ScrimStopTop.Color = Color.FromArgb(aTop, 9, 10, 14);
-        ScrimStopMid.Color = Color.FromArgb(aMid, 8, 9, 13);
-        ScrimStopBot.Color = Color.FromArgb(aBot, 7, 8, 11);
+        BackdropVideoBlurEffect.Radius = Math.Clamp(_settings.BackdropBlurRadius * 0.45, 0, 18);
 
-        // Idle wallpaper & greeting
+        double dark = Math.Clamp(_settings.BackdropDarkness, 0.16, 0.94);
+        ScrimStopTop.Color = Color.FromArgb((byte)Math.Clamp(dark * 0.70 * 255, 0, 255), 9, 10, 14);
+        ScrimStopMid.Color = Color.FromArgb((byte)Math.Clamp(dark * 0.96 * 255, 0, 255), 8, 9, 13);
+        ScrimStopBot.Color = Color.FromArgb((byte)Math.Clamp(dark * 1.15 * 255, 0, 255), 7, 8, 11);
+
+        // Idle wallpaper (Image or Animated MP4!) & Greeting
         LoadIdleWallpaperIfNeeded();
         ExpandedGreetingText.Text = string.IsNullOrWhiteSpace(_settings.IdleGreeting)
             ? "Dynamic Island"
             : _settings.IdleGreeting;
 
-        // Lock position indicator
         LockIndicatorIcon.Visibility = _settings.LockPosition ? Visibility.Visible : Visibility.Collapsed;
 
-        // Rebuild FFT bars if style changed (Bars5 / Mirror7 / Wave9)
         if (_builtVisualizerStyle != _settings.VisualizerStyle)
-        {
             RebuildVisualizerBars(_settings.VisualizerStyle);
-        }
 
-        // Update Pomodoro default when timer is not actively running
         if (!_pomoRunning && !_pomoIsBreak)
         {
             _pomoTotalSeconds = Math.Max(1, _settings.PomodoroFocusMinutes) * 60;
             _pomoRemainingSeconds = _pomoTotalSeconds;
             UpdatePomodoroUi();
+        }
+
+        if (!_settings.ShowLiveLyrics)
+        {
+            LiveLyricBar.Visibility = Visibility.Collapsed;
+        }
+        else if (_currentLyrics != null)
+        {
+            UpdateLiveLyricDisplay();
+        }
+
+        if (!_settings.ShowWeather)
+        {
+            IdleWeatherText.Visibility = Visibility.Collapsed;
+            ExpandedWeatherBadge.Visibility = Visibility.Collapsed;
+        }
+        else
+        {
+            _ = RefreshWeatherAsync(force: false);
         }
 
         RefreshBackdropSourceAndOpacity();
@@ -203,8 +281,26 @@ public partial class MainWindow : Window
         if (path == _loadedIdleWallpaperPath) return;
         _loadedIdleWallpaperPath = path;
         _idleWallpaperImage = null;
+        _idleWallpaperIsVideo = false;
+        StopBackdropVideo();
 
         if (string.IsNullOrEmpty(path) || !File.Exists(path)) return;
+
+        string ext = Path.GetExtension(path).ToLowerInvariant();
+        if (ext is ".mp4" or ".wmv" or ".mov" or ".avi" or ".gif")
+        {
+            _idleWallpaperIsVideo = true;
+            try
+            {
+                BackdropVideoPlayer.Source = new Uri(path, UriKind.Absolute);
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[IdleVideo] Failed loading {path}: {ex.Message}");
+                _idleWallpaperIsVideo = false;
+            }
+            return;
+        }
 
         try
         {
@@ -224,6 +320,36 @@ public partial class MainWindow : Window
         }
     }
 
+    private void BackdropVideoPlayer_MediaEnded(object sender, RoutedEventArgs e)
+    {
+        if (_isVideoPlaying)
+        {
+            BackdropVideoPlayer.Position = TimeSpan.Zero;
+            BackdropVideoPlayer.Play();
+        }
+    }
+
+    private void PlayBackdropVideo()
+    {
+        if (!_idleWallpaperIsVideo || BackdropVideoPlayer.Source == null || Visibility != Visibility.Visible) return;
+        BackdropVideoPlayer.Visibility = Visibility.Visible;
+        if (!_isVideoPlaying)
+        {
+            _isVideoPlaying = true;
+            try { BackdropVideoPlayer.Play(); } catch { }
+        }
+    }
+
+    private void StopBackdropVideo()
+    {
+        if (_isVideoPlaying)
+        {
+            _isVideoPlaying = false;
+            try { BackdropVideoPlayer.Pause(); } catch { }
+        }
+        BackdropVideoPlayer.Visibility = Visibility.Collapsed;
+    }
+
     private void RebuildVisualizerBars(string style)
     {
         _builtVisualizerStyle = style;
@@ -232,13 +358,7 @@ public partial class MainWindow : Window
         CompactEqPanel.Children.Clear();
         ExpandedEqPanel.Children.Clear();
 
-        int count = style switch
-        {
-            "Bars5" => 5,
-            "Wave9" => 9,
-            _ => 7
-        };
-
+        int count = style switch { "Bars5" => 5, "Wave9" => 9, _ => 7 };
         double compactW = count >= 9 ? 2.0 : 2.4;
         double expandedW = count >= 9 ? 2.4 : 2.9;
         double marginX = count >= 9 ? 0.85 : 1.1;
@@ -301,10 +421,20 @@ public partial class MainWindow : Window
     {
         _isManuallyHidden = hidden;
         Visibility = hidden ? Visibility.Hidden : Visibility.Visible;
-        if (!hidden) NativeWindowHelper.EnforceTopmost(this);
+        if (hidden)
+        {
+            StopBackdropVideo();
+        }
+        else
+        {
+            NativeWindowHelper.EnforceTopmost(this);
+            RefreshBackdropSourceAndOpacity();
+        }
     }
 
     public void CycleMediaSession() => _ = _mediaService.CycleSessionAsync();
+
+    // ==================== SMTC & LIVE LYRICS ====================
 
     private void OnSmtcSnapshotUpdated(MediaSnapshot snapshot)
     {
@@ -312,13 +442,143 @@ public partial class MainWindow : Window
         {
             _latestSmtc = snapshot;
             if (snapshot.HasSession && snapshot.IsPlaying)
-            {
                 _lastMediaActiveAt = DateTime.UtcNow;
-            }
+
             UpdateMediaContent();
             EvaluateVisualState();
+            TriggerLyricsLookupIfTrackChanged();
         });
     }
+
+    private void TriggerLyricsLookupIfTrackChanged()
+    {
+        if (!_settings.ShowLiveLyrics || !_latestSmtc.HasSession || string.IsNullOrWhiteSpace(_latestSmtc.Title))
+        {
+            _currentLyrics = null;
+            LiveLyricBar.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        string trackKey = $"{_latestSmtc.Title}|{_latestSmtc.Artist}";
+        if (trackKey == _lastLyricsTrackKey) return;
+        _lastLyricsTrackKey = trackKey;
+        _currentLyrics = null;
+        _lastDisplayedLyric = "";
+        LiveLyricBar.Visibility = Visibility.Collapsed;
+
+        string title = _latestSmtc.Title;
+        string artist = _latestSmtc.Artist;
+
+        _ = Task.Run(async () =>
+        {
+            var result = await _lyricsService.FetchLyricsAsync(title, artist);
+            _ = Dispatcher.BeginInvoke(() =>
+            {
+                if (trackKey != _lastLyricsTrackKey) return;
+                _currentLyrics = result;
+                UpdateLiveLyricDisplay();
+            });
+        });
+    }
+
+    private void UpdateLiveLyricDisplay()
+    {
+        if (!_settings.ShowLiveLyrics || _currentLyrics == null || !_latestSmtc.HasSession)
+        {
+            LiveLyricBar.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        string line = _currentLyrics.HasSynced
+            ? _currentLyrics.GetLineAt(_latestSmtc.GetLivePosition())
+            : _currentLyrics.PlainFirstLine;
+
+        if (string.IsNullOrWhiteSpace(line))
+        {
+            if (LiveLyricBar.Visibility == Visibility.Visible && string.IsNullOrEmpty(_lastDisplayedLyric))
+                LiveLyricBar.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        LiveLyricBar.Visibility = Visibility.Visible;
+        if (line != _lastDisplayedLyric)
+        {
+            _lastDisplayedLyric = line;
+            LiveLyricText.Text = $"♪  {line}";
+            LiveLyricText.BeginAnimation(OpacityProperty, new DoubleAnimation(0.35, 1.0, TimeSpan.FromMilliseconds(180)));
+        }
+    }
+
+    // ==================== WEATHER ====================
+
+    private async Task RefreshWeatherAsync(bool force)
+    {
+        if (!_settings.ShowWeather) return;
+        var w = await _weatherService.RefreshIfNeededAsync(_settings.WeatherCity, force);
+        _ = Dispatcher.BeginInvoke(() =>
+        {
+            if (w.HasData && _settings.ShowWeather)
+            {
+                IdleWeatherText.Text = $"{w.IconGlyph} {w.TempText}";
+                IdleWeatherText.Visibility = Visibility.Visible;
+
+                string locSuffix = string.IsNullOrWhiteSpace(w.City) ? "" : $" • {w.City}";
+                ExpandedWeatherText.Text = $"{w.IconGlyph} {w.TempText} • {w.Condition}{locSuffix}";
+                ExpandedWeatherBadge.Visibility = Visibility.Visible;
+
+                if (_currentState == IslandVisualState.IdlePill)
+                    AnimateToCurrentStateSize(isExpanding: false);
+            }
+            else
+            {
+                IdleWeatherText.Visibility = Visibility.Collapsed;
+                ExpandedWeatherBadge.Visibility = Visibility.Collapsed;
+            }
+        });
+    }
+
+    // ==================== SYSTEM LIVE ACTIVITIES HUD ====================
+
+    private void OnPowerModeChanged(object sender, PowerModeChangedEventArgs e)
+    {
+        if (e.Mode == PowerModes.StatusChange)
+        {
+            Dispatcher.BeginInvoke(() => UpdateClockAndBattery(triggerHud: true));
+        }
+    }
+
+    private void ShowSystemLiveHud(string title, string value, Color accentColor)
+    {
+        if (!_settings.ShowSystemLiveHud || _isManuallyHidden) return;
+
+        SystemHudTitle.Text = title;
+        SystemHudValue.Text = value;
+        var brush = new SolidColorBrush(accentColor);
+        brush.Freeze();
+        SystemHudDot.Fill = brush;
+        SystemHudValue.Foreground = brush;
+        _systemHudBorderColor = accentColor;
+
+        _isSystemHudVisible = true;
+        _isVolumeHudVisible = false;
+        SetTimerHighFreq(true);
+        ApplyActiveViewVisibility();
+
+        if (_currentState != IslandVisualState.Expanded)
+        {
+            double s = _settings.GetScaleFactor();
+            IslandShell.BeginAnimation(WidthProperty, new DoubleAnimation(262 * s, TimeSpan.FromMilliseconds(260))
+            {
+                EasingFunction = new BackEase { EasingMode = EasingMode.EaseOut, Amplitude = 0.22 }
+            });
+            IslandShell.BeginAnimation(HeightProperty, new DoubleAnimation(36 * s, TimeSpan.FromMilliseconds(240)));
+        }
+
+        _systemHudTimer.Stop();
+        _systemHudTimer.Start();
+    }
+
+    // ==================== MAIN ANIMATION & FFT LOOP ====================
 
     private bool HasActiveAudioOrMedia()
     {
@@ -327,10 +587,8 @@ public partial class MainWindow : Window
             if (_latestSmtc.IsPlaying) return true;
             if ((DateTime.UtcNow - _lastMediaActiveAt).TotalSeconds < 25) return true;
         }
-
         if (_fallbackAudioApp != null && (DateTime.UtcNow - _lastAudioPeakAt).TotalSeconds < 3.5)
             return true;
-
         return false;
     }
 
@@ -338,27 +596,31 @@ public partial class MainWindow : Window
     {
         if (_isHighFreqTimer == highFreq) return;
         _isHighFreqTimer = highFreq;
-        _animTimer.Interval = TimeSpan.FromMilliseconds(highFreq ? 25 : 300);
+        _animTimer.Interval = TimeSpan.FromMilliseconds(highFreq ? 25 : 220);
     }
 
     private void OnAnimationTick(object? sender, EventArgs e)
     {
-        // Keep 100% of UI thread dedicated to buttery-smooth Win32 dragging while moving the window
         if (_isDragging) return;
 
         UpdateRoundedClip();
+
+        // Detect hardware keyboard Volume / Mute keys rapidly
+        CheckHardwareVolumeChange();
 
         float rawPeak = _audioService.GetMasterPeak();
         bool isPlayingAudio = (!_cachedMasterMuted && rawPeak > 0.002f)
                               || (!_cachedMasterMuted && _spectrumService.IsReceivingAudio);
         if (isPlayingAudio) _lastAudioPeakAt = DateTime.UtcNow;
 
-        bool needFast = isPlayingAudio || _isHovered || _isDragging
+        bool auroraActive = _settings.BorderStyle == "Aurora" && (isPlayingAudio || _currentState == IslandVisualState.Expanded);
+        bool needFast = isPlayingAudio || _isHovered || _isDragging || auroraActive
+                        || _isSystemHudVisible || _isVolumeHudVisible
                         || (_latestSmtc.HasSession && _latestSmtc.IsPlaying)
                         || DateTime.UtcNow < _pomoFlashUntilUtc;
         SetTimerHighFreq(needFast);
 
-        // Non-SMTC audio fallback (games, Folia, Discord, web audio without MediaSession)
+        // Non-SMTC audio fallback
         if (!_latestSmtc.HasSession || !_latestSmtc.IsPlaying)
         {
             if (isPlayingAudio)
@@ -391,7 +653,7 @@ public partial class MainWindow : Window
 
         // Real multi-band FFT spectrum
         double[] bands = _spectrumService.SampleSpectrum(
-            _cachedMasterVol,
+            Math.Max(0.05f, _cachedMasterVol),
             _cachedMasterMuted,
             _settings.VisualizerStyle,
             _settings.VisualizerSensitivity);
@@ -418,6 +680,27 @@ public partial class MainWindow : Window
         if (_currentState == IslandVisualState.Expanded && _activeTab == 0 && HasActiveAudioOrMedia())
         {
             UpdateProgressBar();
+            if (_settings.ShowLiveLyrics && _currentLyrics != null)
+                UpdateLiveLyricDisplay();
+        }
+    }
+
+    private void CheckHardwareVolumeChange()
+    {
+        if (!_settings.ShowSystemLiveHud) return;
+        var (vol, muted) = _audioService.GetMasterVolume();
+        if (_cachedMasterVol < 0)
+        {
+            _cachedMasterVol = vol;
+            _cachedMasterMuted = muted;
+            return;
+        }
+
+        if (Math.Abs(vol - _cachedMasterVol) > 0.008f || muted != _cachedMasterMuted)
+        {
+            _cachedMasterVol = vol;
+            _cachedMasterMuted = muted;
+            ShowVolumeHudBriefly();
         }
     }
 
@@ -426,30 +709,56 @@ public partial class MainWindow : Window
         if (DateTime.UtcNow < _pomoFlashUntilUtc)
         {
             double pulse = 0.5 + 0.5 * Math.Sin(DateTime.UtcNow.Millisecond * 0.025);
-            byte a = (byte)(120 + 135 * pulse);
-            _borderBrush.Color = Color.FromArgb(a, 251, 113, 133);
+            _solidBorderBrush.Color = Color.FromArgb((byte)(120 + 135 * pulse), 251, 113, 133);
+            if (!ReferenceEquals(IslandShell.BorderBrush, _solidBorderBrush))
+                IslandShell.BorderBrush = _solidBorderBrush;
+            return;
+        }
+
+        if (_isSystemHudVisible)
+        {
+            _solidBorderBrush.Color = Color.FromArgb(220, _systemHudBorderColor.R, _systemHudBorderColor.G, _systemHudBorderColor.B);
+            if (!ReferenceEquals(IslandShell.BorderBrush, _solidBorderBrush))
+                IslandShell.BorderBrush = _solidBorderBrush;
             return;
         }
 
         if (_isExternalFileDragging)
         {
-            _borderBrush.Color = Color.FromArgb(230, 96, 165, 250);
+            _solidBorderBrush.Color = Color.FromArgb(230, 96, 165, 250);
+            if (!ReferenceEquals(IslandShell.BorderBrush, _solidBorderBrush))
+                IslandShell.BorderBrush = _solidBorderBrush;
             return;
         }
 
-        if (_settings.BassGlowBorder && isPlayingAudio)
+        // Apple Intelligence Rotating Aurora Glow Border!
+        if (_settings.BorderStyle == "Aurora" && (isPlayingAudio || _currentState == IslandVisualState.Expanded))
+        {
+            double punch = isPlayingAudio ? _spectrumService.SubBassPunch : 0.25;
+            _auroraAngle = (_auroraAngle + (isPlayingAudio ? 2.6 + punch * 3.0 : 1.1)) % 360.0;
+            _auroraRotate.Angle = _auroraAngle;
+            _auroraBorderBrush.Opacity = Math.Clamp(0.55 + punch * 0.45, 0.50, 1.0);
+            if (!ReferenceEquals(IslandShell.BorderBrush, _auroraBorderBrush))
+                IslandShell.BorderBrush = _auroraBorderBrush;
+            return;
+        }
+
+        if (!ReferenceEquals(IslandShell.BorderBrush, _solidBorderBrush))
+            IslandShell.BorderBrush = _solidBorderBrush;
+
+        if ((_settings.BorderStyle == "BassGlow" || _settings.BassGlowBorder) && _settings.BorderStyle != "Minimal" && isPlayingAudio)
         {
             double punch = _spectrumService.SubBassPunch;
             Color accent = GetEffectiveAccentColor();
-            byte a = (byte)Math.Clamp(58 + punch * 185, 58, 245);
+            byte a = (byte)Math.Clamp(60 + punch * 185, 60, 245);
             byte r = (byte)Math.Clamp(255 * (1 - punch) + accent.R * punch, 0, 255);
             byte g = (byte)Math.Clamp(255 * (1 - punch) + accent.G * punch, 0, 255);
             byte b = (byte)Math.Clamp(255 * (1 - punch) + accent.B * punch, 0, 255);
-            _borderBrush.Color = Color.FromArgb(a, r, g, b);
+            _solidBorderBrush.Color = Color.FromArgb(a, r, g, b);
         }
         else
         {
-            _borderBrush.Color = Color.FromArgb(56, 255, 255, 255);
+            _solidBorderBrush.Color = Color.FromArgb(56, 255, 255, 255);
         }
     }
 
@@ -467,9 +776,9 @@ public partial class MainWindow : Window
         double r = Math.Min(h / 2.0, maxR);
         IslandShell.CornerRadius = new CornerRadius(r);
 
-        double iw = IslandContentGrid.ActualWidth > 0 ? IslandContentGrid.ActualWidth : Math.Max(0, w - 2.4);
-        double ih = IslandContentGrid.ActualHeight > 0 ? IslandContentGrid.ActualHeight : Math.Max(0, h - 2.4);
-        double ir = Math.Max(0, r - 1.2);
+        double iw = IslandContentGrid.ActualWidth > 0 ? IslandContentGrid.ActualWidth : Math.Max(0, w - 2.7);
+        double ih = IslandContentGrid.ActualHeight > 0 ? IslandContentGrid.ActualHeight : Math.Max(0, h - 2.7);
+        double ir = Math.Max(0, r - 1.35);
         IslandClipGeometry.Rect = new Rect(0, 0, iw, ih);
         IslandClipGeometry.RadiusX = ir;
         IslandClipGeometry.RadiusY = ir;
@@ -488,13 +797,9 @@ public partial class MainWindow : Window
     private Color GetEffectiveAccentColor()
     {
         if (_settings.VisualizerColorMode == "Custom")
-        {
             return ParseHexColor(_settings.CustomAccentHex, Color.FromRgb(96, 165, 250));
-        }
         if (_settings.VisualizerColorMode == "Rainbow")
-        {
             return HsvToRgb(_rainbowPhase, 0.78, 1.0);
-        }
         return _artworkAccent;
     }
 
@@ -529,9 +834,7 @@ public partial class MainWindow : Window
         if (useSmtc)
         {
             string title = _latestSmtc.Title;
-            string artist = string.IsNullOrWhiteSpace(_latestSmtc.Artist)
-                ? _latestSmtc.SourceApp
-                : _latestSmtc.Artist;
+            string artist = string.IsNullOrWhiteSpace(_latestSmtc.Artist) ? _latestSmtc.SourceApp : _latestSmtc.Artist;
 
             CompactTitleText.Text = title;
             ExpandedTitleText.Text = title;
@@ -543,7 +846,6 @@ public partial class MainWindow : Window
                 CompactArtImage.Source = _latestSmtc.Thumbnail;
                 CompactArtImage.Visibility = Visibility.Visible;
                 CompactArtFallback.Visibility = Visibility.Collapsed;
-
                 ExpandedArtImage.Source = _latestSmtc.Thumbnail;
                 ExpandedArtImage.Visibility = Visibility.Visible;
                 ExpandedArtFallback.Visibility = Visibility.Collapsed;
@@ -562,7 +864,6 @@ public partial class MainWindow : Window
             PlayIconPath.Visibility = _latestSmtc.IsPlaying ? Visibility.Collapsed : Visibility.Visible;
             PauseIconPath.Visibility = _latestSmtc.IsPlaying ? Visibility.Visible : Visibility.Collapsed;
             PlaybackStatusHint.Text = _latestSmtc.IsPlaying ? "Đang phát" : "Tạm dừng";
-
             PrevButton.IsEnabled = _latestSmtc.CanPrevious;
             NextButton.IsEnabled = _latestSmtc.CanNext;
             PlayPauseButton.IsEnabled = true;
@@ -594,6 +895,7 @@ public partial class MainWindow : Window
             CompactArtFallback.Visibility = Visibility.Visible;
             ExpandedArtImage.Visibility = Visibility.Collapsed;
             ExpandedArtFallback.Visibility = Visibility.Visible;
+            LiveLyricBar.Visibility = Visibility.Collapsed;
 
             _artworkAccent = Color.FromRgb(90, 230, 175);
             UpdateBarColors();
@@ -605,13 +907,13 @@ public partial class MainWindow : Window
             NextButton.IsEnabled = false;
             PlayPauseButton.IsEnabled = false;
             SessionSwitchButton.Visibility = Visibility.Collapsed;
-
             ElapsedTimeText.Text = "LIVE";
             TotalTimeText.Text = "AUDIO";
         }
         else
         {
             _artworkAccent = ParseHexColor(_settings.CustomAccentHex, Color.FromRgb(96, 165, 250));
+            LiveLyricBar.Visibility = Visibility.Collapsed;
             UpdateBarColors();
         }
 
@@ -622,28 +924,43 @@ public partial class MainWindow : Window
     private void RefreshBackdropSourceAndOpacity()
     {
         bool hasMediaArt = HasActiveAudioOrMedia() && _latestSmtc.HasSession && _latestSmtc.Thumbnail != null;
-        ImageSource? desired = null;
+        bool useIdleVideo = !hasMediaArt && _settings.ShowIdleWallpaper && _idleWallpaperIsVideo && Visibility == Visibility.Visible;
+        bool useIdleImage = !hasMediaArt && _settings.ShowIdleWallpaper && !_idleWallpaperIsVideo && _idleWallpaperImage != null;
 
         if (hasMediaArt)
         {
-            desired = _latestSmtc.Thumbnail;
+            StopBackdropVideo();
+            BackdropArtImage.Visibility = Visibility.Visible;
+            if (!ReferenceEquals(BackdropArtImage.Source, _latestSmtc.Thumbnail))
+                BackdropArtImage.Source = _latestSmtc.Thumbnail;
         }
-        else if (_settings.ShowIdleWallpaper && _idleWallpaperImage != null)
+        else if (useIdleVideo)
         {
-            desired = _idleWallpaperImage;
+            BackdropArtImage.Visibility = Visibility.Collapsed;
+            BackdropArtImage.Source = null;
+            PlayBackdropVideo();
+        }
+        else if (useIdleImage)
+        {
+            StopBackdropVideo();
+            BackdropArtImage.Visibility = Visibility.Visible;
+            if (!ReferenceEquals(BackdropArtImage.Source, _idleWallpaperImage))
+                BackdropArtImage.Source = _idleWallpaperImage;
+        }
+        else
+        {
+            StopBackdropVideo();
+            BackdropArtImage.Visibility = Visibility.Collapsed;
+            BackdropArtImage.Source = null;
         }
 
-        if (!ReferenceEquals(BackdropArtImage.Source, desired))
-        {
-            BackdropArtImage.Source = desired;
-        }
-
+        bool hasBackdrop = hasMediaArt || useIdleVideo || useIdleImage;
         double maxOp = Math.Clamp(_settings.BackdropOpacity, 0.0, 1.0);
-        double targetOp = desired == null ? 0.0 : _currentState switch
+        double targetOp = !hasBackdrop ? 0.0 : _currentState switch
         {
             IslandVisualState.Expanded => maxOp,
-            IslandVisualState.CompactAudio => maxOp * 0.62,
-            IslandVisualState.IdlePill => _settings.ShowIdleWallpaper && !hasMediaArt ? maxOp * 0.55 : 0.0,
+            IslandVisualState.CompactAudio => maxOp * 0.64,
+            IslandVisualState.IdlePill => (useIdleVideo || useIdleImage) ? maxOp * 0.65 : 0.0,
             _ => 0.0
         };
 
@@ -683,7 +1000,7 @@ public partial class MainWindow : Window
     private void EvaluateVisualState()
     {
         bool hasMedia = HasActiveAudioOrMedia();
-        bool wantExpanded = _isHovered || _isPinnedOpen || _isExternalFileDragging;
+        bool wantExpanded = _isHovered || _isPinnedOpen || _isExternalFileDragging || _isEditingNote;
 
         IslandVisualState next = wantExpanded
             ? IslandVisualState.Expanded
@@ -711,26 +1028,28 @@ public partial class MainWindow : Window
         switch (_currentState)
         {
             case IslandVisualState.IdlePill:
-                targetW = (_pomoRunning ? 216 : 178) * s;
-                targetH = 32 * s;
+                bool hasWeather = IdleWeatherText.Visibility == Visibility.Visible;
+                double baseW = _pomoRunning ? (hasWeather ? 268 : 220) : (hasWeather ? 228 : 182);
+                targetW = baseW * s;
+                targetH = 34 * s;
                 targetGlow = 0.08;
                 break;
             case IslandVisualState.CompactAudio:
-                targetW = (_pomoRunning ? 305 : 268) * s;
+                targetW = (_pomoRunning ? 310 : 272) * s;
                 targetH = 36 * s;
                 targetGlow = 0.16;
                 break;
             case IslandVisualState.Expanded:
             default:
-                targetW = 428 * s;
-                targetH = 204 * s;
+                targetW = 456 * s;
+                targetH = 224 * s;
                 targetGlow = 0.85;
                 break;
         }
 
-        var duration = TimeSpan.FromMilliseconds(isExpanding ? 310 : 240);
+        var duration = TimeSpan.FromMilliseconds(isExpanding ? 300 : 230);
         IEasingFunction ease = isExpanding
-            ? new BackEase { EasingMode = EasingMode.EaseOut, Amplitude = 0.20 }
+            ? new BackEase { EasingMode = EasingMode.EaseOut, Amplitude = 0.18 }
             : new CubicEase { EasingMode = EasingMode.EaseOut };
 
         IslandShell.BeginAnimation(WidthProperty, new DoubleAnimation(targetW, duration) { EasingFunction = ease });
@@ -740,24 +1059,28 @@ public partial class MainWindow : Window
 
     private void ApplyActiveViewVisibility()
     {
-        bool showVolHud = _isVolumeHudVisible && (_currentState is IslandVisualState.IdlePill or IslandVisualState.CompactAudio);
+        bool inCompact = _currentState is IslandVisualState.IdlePill or IslandVisualState.CompactAudio;
+        bool showSysHud = _isSystemHudVisible && inCompact;
+        bool showVolHud = !showSysHud && _isVolumeHudVisible && inCompact;
 
+        SystemHudView.Visibility = showSysHud ? Visibility.Visible : Visibility.Collapsed;
         VolumeHudView.Visibility = showVolHud ? Visibility.Visible : Visibility.Collapsed;
-        IdlePillView.Visibility = !showVolHud && _currentState == IslandVisualState.IdlePill ? Visibility.Visible : Visibility.Collapsed;
-        CompactAudioView.Visibility = !showVolHud && _currentState == IslandVisualState.CompactAudio ? Visibility.Visible : Visibility.Collapsed;
+        IdlePillView.Visibility = !showSysHud && !showVolHud && _currentState == IslandVisualState.IdlePill ? Visibility.Visible : Visibility.Collapsed;
+        CompactAudioView.Visibility = !showSysHud && !showVolHud && _currentState == IslandVisualState.CompactAudio ? Visibility.Visible : Visibility.Collapsed;
         ExpandedShellView.Visibility = _currentState == IslandVisualState.Expanded ? Visibility.Visible : Visibility.Collapsed;
 
         if (_currentState == IslandVisualState.Expanded)
-        {
             UpdateExpandedTabPanels();
-        }
     }
 
     private void SelectTab(int tabIndex, bool animate = false)
     {
-        int clamped = Math.Clamp(tabIndex, 0, 3);
+        int clamped = Math.Clamp(tabIndex, 0, 4);
         bool changed = clamped != _activeTab;
         _activeTab = clamped;
+
+        if (_activeTab != 3 && _isEditingNote)
+            EndQuickNoteEditing();
 
         var activeBg = new SolidColorBrush(Color.FromArgb(54, 255, 255, 255));
         activeBg.Freeze();
@@ -766,7 +1089,7 @@ public partial class MainWindow : Window
         var inactiveFg = new SolidColorBrush(Color.FromArgb(172, 255, 255, 255));
         inactiveFg.Freeze();
 
-        System.Windows.Controls.Button[] tabs = { TabMusicBtn, TabShelfBtn, TabPomodoroBtn, TabSystemBtn };
+        System.Windows.Controls.Button[] tabs = { TabMusicBtn, TabShelfBtn, TabPomodoroBtn, TabNotesBtn, TabSystemBtn };
         for (int i = 0; i < tabs.Length; i++)
         {
             tabs[i].Background = i == _activeTab ? activeBg : inactiveBg;
@@ -782,15 +1105,14 @@ public partial class MainWindow : Window
                 0 => HasActiveAudioOrMedia() ? ExpandedMediaContent : ExpandedIdleContent,
                 1 => ExpandedShelfContent,
                 2 => ExpandedPomodoroContent,
+                3 => ExpandedNotesContent,
                 _ => ExpandedSystemContent
             };
             AnimateTabEntrance(activePanel);
         }
 
-        if (_activeTab == 3)
-        {
+        if (_activeTab == 4)
             UpdateSystemMonitorUiAsync();
-        }
     }
 
     private static void AnimateTabEntrance(UIElement panel)
@@ -798,8 +1120,8 @@ public partial class MainWindow : Window
         var tt = new TranslateTransform(0, 5);
         panel.RenderTransform = tt;
         var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
-        panel.BeginAnimation(OpacityProperty, new DoubleAnimation(0.0, 1.0, TimeSpan.FromMilliseconds(140)) { EasingFunction = ease });
-        tt.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(5.0, 0.0, TimeSpan.FromMilliseconds(150)) { EasingFunction = ease });
+        panel.BeginAnimation(OpacityProperty, new DoubleAnimation(0.0, 1.0, TimeSpan.FromMilliseconds(135)) { EasingFunction = ease });
+        tt.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(5.0, 0.0, TimeSpan.FromMilliseconds(145)) { EasingFunction = ease });
     }
 
     private void UpdateExpandedTabPanels()
@@ -809,29 +1131,36 @@ public partial class MainWindow : Window
         ExpandedIdleContent.Visibility = (_activeTab == 0 && !hasMedia) ? Visibility.Visible : Visibility.Collapsed;
         ExpandedShelfContent.Visibility = _activeTab == 1 ? Visibility.Visible : Visibility.Collapsed;
         ExpandedPomodoroContent.Visibility = _activeTab == 2 ? Visibility.Visible : Visibility.Collapsed;
-        ExpandedSystemContent.Visibility = _activeTab == 3 ? Visibility.Visible : Visibility.Collapsed;
+        ExpandedNotesContent.Visibility = _activeTab == 3 ? Visibility.Visible : Visibility.Collapsed;
+        ExpandedSystemContent.Visibility = _activeTab == 4 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void OnSlowTick(object? sender, EventArgs e)
     {
-        UpdateClockAndBattery();
-        UpdateVolumeDisplay();
+        UpdateClockAndBattery(triggerHud: true);
+        UpdateVolumeDisplay(triggerHud: false);
         TickPomodoro();
 
-        if (_currentState == IslandVisualState.Expanded && _activeTab == 3)
-        {
+        if (_currentState == IslandVisualState.Expanded && _activeTab == 4)
             UpdateSystemMonitorUiAsync();
-        }
 
         if (!_isManuallyHidden)
         {
             if (_settings.AutoHideOnFullscreen && NativeWindowHelper.IsForegroundFullscreen(this))
             {
-                if (Visibility == Visibility.Visible) Visibility = Visibility.Hidden;
+                if (Visibility == Visibility.Visible)
+                {
+                    Visibility = Visibility.Hidden;
+                    StopBackdropVideo();
+                }
             }
             else
             {
-                if (Visibility != Visibility.Visible) Visibility = Visibility.Visible;
+                if (Visibility != Visibility.Visible)
+                {
+                    Visibility = Visibility.Visible;
+                    RefreshBackdropSourceAndOpacity();
+                }
                 NativeWindowHelper.EnforceTopmost(this);
             }
         }
@@ -839,11 +1168,98 @@ public partial class MainWindow : Window
         EvaluateVisualState();
 
         _slowTickCounter++;
-        if (_slowTickCounter >= 5)
-        {
-            _slowTickCounter = 0;
+        if (_slowTickCounter % 5 == 0)
             _ = _mediaService.RefreshAsync();
+        if (_slowTickCounter % 1800 == 0)
+            _ = RefreshWeatherAsync(force: false);
+    }
+
+    // ==================== QUICK NOTES & CLIPBOARD HISTORY ====================
+
+    private void QuickNoteBox_PreviewMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        _isEditingNote = true;
+        NativeWindowHelper.SetAllowKeyboardFocus(this, allowFocus: true);
+        QuickNoteBox.Focus();
+    }
+
+    private void QuickNoteBox_LostKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
+    {
+        EndQuickNoteEditing();
+    }
+
+    private void EndQuickNoteEditing()
+    {
+        _isEditingNote = false;
+        NativeWindowHelper.SetAllowKeyboardFocus(this, allowFocus: false);
+        if (!_isHovered && !_isPinnedOpen)
+        {
+            _collapseDelayTimer.Stop();
+            _collapseDelayTimer.Start();
         }
+    }
+
+    private void QuickNoteBox_TextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e)
+    {
+        NoteSavedHint.Text = "Đang lưu...";
+        _noteSaveTimer.Stop();
+        _noteSaveTimer.Start();
+    }
+
+    private void RebuildClipboardUi()
+    {
+        ClipboardListPanel.Children.Clear();
+        var entries = _clipboardService.Entries;
+        ClipboardEmptyHint.Visibility = entries.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+
+        foreach (var text in entries)
+        {
+            string oneLine = text.Replace("\r", " ").Replace("\n", " ").Trim();
+            if (oneLine.Length > 60) oneLine = oneLine[..60] + "…";
+
+            var itemBtn = new System.Windows.Controls.Button
+            {
+                Content = new TextBlock
+                {
+                    Text = oneLine,
+                    Foreground = new SolidColorBrush(Color.FromArgb(230, 255, 255, 255)),
+                    FontSize = 10.5,
+                    TextTrimming = TextTrimming.CharacterEllipsis,
+                    HorizontalAlignment = System.Windows.HorizontalAlignment.Left
+                },
+                HorizontalContentAlignment = System.Windows.HorizontalAlignment.Left,
+                Padding = new Thickness(8, 5, 8, 5),
+                Margin = new Thickness(0, 0, 0, 4),
+                Style = (Style)System.Windows.Application.Current.Resources["PillBadgeButton"],
+                Background = new SolidColorBrush(Color.FromArgb(24, 255, 255, 255)),
+                ToolTip = "Click để copy lại vào Clipboard"
+            };
+
+            string captured = text;
+            itemBtn.PreviewMouseLeftButtonDown += (_, args) =>
+            {
+                args.Handled = true;
+                _clipboardService.CopyBackToClipboard(captured);
+                ClipHeaderTitle.Text = "ĐÃ COPY ✓";
+                ClipHeaderTitle.Foreground = new SolidColorBrush(Color.FromRgb(74, 222, 128));
+                var resetT = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1200) };
+                resetT.Tick += (_, _) =>
+                {
+                    resetT.Stop();
+                    ClipHeaderTitle.Text = "LỊCH SỬ COPY";
+                    ClipHeaderTitle.Foreground = new SolidColorBrush(Color.FromArgb(153, 255, 255, 255));
+                };
+                resetT.Start();
+            };
+
+            ClipboardListPanel.Children.Add(itemBtn);
+        }
+    }
+
+    private void ClipboardClearBtn_Click(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        _clipboardService.Clear();
     }
 
     // ==================== POMODORO TIMER ====================
@@ -851,11 +1267,7 @@ public partial class MainWindow : Window
     private void TickPomodoro()
     {
         if (!_pomoRunning) return;
-
-        if (_pomoRemainingSeconds > 0)
-        {
-            _pomoRemainingSeconds--;
-        }
+        if (_pomoRemainingSeconds > 0) _pomoRemainingSeconds--;
 
         if (_pomoRemainingSeconds <= 0)
         {
@@ -863,7 +1275,9 @@ public partial class MainWindow : Window
             _pomoFlashUntilUtc = DateTime.UtcNow.AddSeconds(4);
             try { SystemSounds.Asterisk.Play(); } catch { }
 
-            // Auto-switch between Focus and Break
+            string msg = _pomoIsBreak ? "Hết giờ nghỉ — vào học tiếp!" : "Hoàn thành phiên tập trung!";
+            ShowSystemLiveHud(msg, "✓", Color.FromRgb(251, 113, 133));
+
             _pomoIsBreak = !_pomoIsBreak;
             int nextMin = _pomoIsBreak
                 ? Math.Max(1, _settings.PomodoroBreakMinutes)
@@ -885,7 +1299,7 @@ public partial class MainWindow : Window
         IdlePomodoroBadge.Visibility = _pomoRunning ? Visibility.Visible : Visibility.Collapsed;
         CompactPomodoroBadge.Visibility = _pomoRunning ? Visibility.Visible : Visibility.Collapsed;
 
-        TabPomodoroBtn.Content = _pomoRunning ? $"Học ({clock})" : "Học bài";
+        TabPomodoroBtn.Content = _pomoRunning ? $"Học {clock}" : "Học";
         PomoStartPauseText.Text = _pomoRunning ? "Tạm dừng" : "Bắt đầu";
 
         if (_pomoIsBreak)
@@ -906,7 +1320,7 @@ public partial class MainWindow : Window
         double ratio = _pomoTotalSeconds > 0
             ? Math.Clamp(1.0 - (double)_pomoRemainingSeconds / _pomoTotalSeconds, 0.0, 1.0)
             : 0;
-        double maxW = ExpandedPomodoroContent.ActualWidth > 0 ? ExpandedPomodoroContent.ActualWidth : 380;
+        double maxW = ExpandedPomodoroContent.ActualWidth > 0 ? ExpandedPomodoroContent.ActualWidth : 400;
         PomoProgressFill.Width = maxW * ratio;
     }
 
@@ -940,7 +1354,7 @@ public partial class MainWindow : Window
         UpdatePomodoroUi();
     }
 
-    // ==================== FILE SHELF (DRAG IN & DRAG OUT) ====================
+    // ==================== FILE SHELF ====================
 
     private void Window_PreviewDragEnter(object sender, System.Windows.DragEventArgs e)
     {
@@ -950,7 +1364,7 @@ public partial class MainWindow : Window
             e.Handled = true;
             _isExternalFileDragging = true;
             _collapseDelayTimer.Stop();
-            SelectTab(1);
+            SelectTab(1, animate: true);
             EvaluateVisualState();
             ShelfDropZone.BorderBrush = new SolidColorBrush(Color.FromRgb(96, 165, 250));
             ShelfDropLabel.Text = "Thả file vào ngay để lưu tạm!";
@@ -981,11 +1395,8 @@ public partial class MainWindow : Window
 
         if (!e.Data.GetDataPresent(System.Windows.DataFormats.FileDrop)) return;
         e.Handled = true;
-
         if (e.Data.GetData(System.Windows.DataFormats.FileDrop) is string[] dropped)
-        {
             AddFilesToShelf(dropped);
-        }
     }
 
     private void AddFilesToShelf(IEnumerable<string> paths)
@@ -1000,10 +1411,7 @@ public partial class MainWindow : Window
                 changed = true;
             }
         }
-
-        if (_settings.ShelfFiles.Count > 20)
-            _settings.ShelfFiles = _settings.ShelfFiles.Take(20).ToList();
-
+        if (_settings.ShelfFiles.Count > 20) _settings.ShelfFiles = _settings.ShelfFiles.Take(20).ToList();
         if (changed)
         {
             SettingsService.Save(_settings);
@@ -1023,9 +1431,7 @@ public partial class MainWindow : Window
         ShelfClearBtn.Visibility = count > 0 ? Visibility.Visible : Visibility.Collapsed;
 
         foreach (var filePath in _settings.ShelfFiles)
-        {
             ShelfItemsPanel.Children.Add(CreateShelfTile(filePath));
-        }
     }
 
     private UIElement CreateShelfTile(string filePath)
@@ -1035,8 +1441,8 @@ public partial class MainWindow : Window
 
         var tile = new Border
         {
-            Width = 76,
-            Height = 76,
+            Width = 78,
+            Height = 82,
             CornerRadius = new CornerRadius(12),
             Background = new SolidColorBrush(Color.FromArgb(30, 255, 255, 255)),
             BorderBrush = new SolidColorBrush(Color.FromArgb(36, 255, 255, 255)),
@@ -1048,7 +1454,6 @@ public partial class MainWindow : Window
         };
 
         var root = new Grid();
-
         var stack = new StackPanel
         {
             VerticalAlignment = VerticalAlignment.Center,
@@ -1071,7 +1476,7 @@ public partial class MainWindow : Window
             Foreground = new SolidColorBrush(Color.FromArgb(230, 255, 255, 255)),
             FontSize = 9.5,
             TextTrimming = TextTrimming.CharacterEllipsis,
-            MaxWidth = 64,
+            MaxWidth = 66,
             HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
             Margin = new Thickness(0, 5, 0, 0)
         };
@@ -1080,7 +1485,6 @@ public partial class MainWindow : Window
         stack.Children.Add(label);
         root.Children.Add(stack);
 
-        // Quick remove X badge
         var removeBtn = new System.Windows.Controls.Button
         {
             Content = "×",
@@ -1103,7 +1507,6 @@ public partial class MainWindow : Window
             RebuildShelfUi();
         };
         root.Children.Add(removeBtn);
-
         tile.Child = root;
 
         tile.MouseLeftButtonDown += (_, args) =>
@@ -1154,7 +1557,6 @@ public partial class MainWindow : Window
                 bmp.Freeze();
                 return bmp;
             }
-
             if (File.Exists(filePath))
             {
                 using var ico = System.Drawing.Icon.ExtractAssociatedIcon(filePath);
@@ -1167,22 +1569,14 @@ public partial class MainWindow : Window
             }
         }
         catch { }
-
         return null;
     }
 
     private void ShelfAddBtn_Click(object sender, RoutedEventArgs e)
     {
         e.Handled = true;
-        var dlg = new Microsoft.Win32.OpenFileDialog
-        {
-            Title = "Chọn file muốn giữ tạm trên Dynamic Island",
-            Multiselect = true
-        };
-        if (dlg.ShowDialog() == true)
-        {
-            AddFilesToShelf(dlg.FileNames);
-        }
+        var dlg = new Microsoft.Win32.OpenFileDialog { Title = "Chọn file muốn giữ tạm", Multiselect = true };
+        if (dlg.ShowDialog() == true) AddFilesToShelf(dlg.FileNames);
     }
 
     private void ShelfClearBtn_Click(object sender, RoutedEventArgs e)
@@ -1193,7 +1587,7 @@ public partial class MainWindow : Window
         RebuildShelfUi();
     }
 
-    // ==================== SYSTEM MONITOR (NON-BLOCKING ASYNC) ====================
+    // ==================== SYSTEM MONITOR (ASYNC) ====================
 
     private async void UpdateSystemMonitorUiAsync()
     {
@@ -1207,7 +1601,7 @@ public partial class MainWindow : Window
             SysNetDownText.Text = $"↓ {SystemMonitorService.FormatSpeed(stats.DownloadBytesPerSec)}";
             SysNetUpText.Text = $"↑ {SystemMonitorService.FormatSpeed(stats.UploadBytesPerSec)}";
 
-            double barMax = 158.0 * _settings.GetScaleFactor();
+            double barMax = 172.0 * _settings.GetScaleFactor();
             SysCpuBar.Width = Math.Max(4, barMax * (stats.CpuPercent / 100.0));
             SysRamBar.Width = Math.Max(4, barMax * (stats.RamPercent / 100.0));
 
@@ -1235,7 +1629,7 @@ public partial class MainWindow : Window
 
     // ==================== CLOCK, BATTERY & VOLUME ====================
 
-    private void UpdateClockAndBattery()
+    private void UpdateClockAndBattery(bool triggerHud)
     {
         var now = DateTime.Now;
         string timeStr = now.ToString("HH:mm");
@@ -1256,6 +1650,22 @@ public partial class MainWindow : Window
                 double frac = Math.Clamp(power.BatteryLifePercent, 0.0, 1.0);
                 int pct = (int)Math.Round(frac * 100);
                 bool charging = power.PowerLineStatus == Forms.PowerLineStatus.Online;
+
+                if (_lastPowerOnline.HasValue && _lastPowerOnline.Value != charging && triggerHud)
+                {
+                    if (charging)
+                        ShowSystemLiveHud("Đã cắm sạc pin", $"⚡ {pct}%", Color.FromRgb(74, 222, 128));
+                    else
+                        ShowSystemLiveHud("Đã rút sạc", $"{pct}%", Color.FromRgb(251, 191, 36));
+                }
+                _lastPowerOnline = charging;
+
+                if (charging) _lowBatteryAlertShown = false;
+                else if (pct <= 20 && !_lowBatteryAlertShown && triggerHud)
+                {
+                    _lowBatteryAlertShown = true;
+                    ShowSystemLiveHud("Pin yếu — hãy cắm sạc", $"{pct}%", Color.FromRgb(248, 113, 113));
+                }
 
                 IdleBatteryIconPanel.Visibility = Visibility.Visible;
                 ExpandedBatteryIconPanel.Visibility = Visibility.Visible;
@@ -1286,7 +1696,7 @@ public partial class MainWindow : Window
         catch { }
     }
 
-    private void UpdateVolumeDisplay()
+    private void UpdateVolumeDisplay(bool triggerHud = false)
     {
         var (vol, muted) = _audioService.GetMasterVolume();
         _cachedMasterVol = vol;
@@ -1303,12 +1713,14 @@ public partial class MainWindow : Window
         MediaVolText.Text = muted ? "Tắt" : $"{pct}%";
         IdleVolPercent.Text = muted ? "0%" : $"{pct}%";
 
-        double idleTrackW = IdleVolTrack.ActualWidth > 0 ? IdleVolTrack.ActualWidth : 280;
+        double idleTrackW = IdleVolTrack.ActualWidth > 0 ? IdleVolTrack.ActualWidth : 300;
         IdleVolFill.Width = muted ? 0 : idleTrackW * vol;
 
         VolumeHudPercent.Text = muted ? "0%" : $"{pct}%";
         double hudMaxW = Math.Max(40, IslandShell.ActualWidth - 88);
         VolumeHudFill.Width = muted ? 0 : hudMaxW * vol;
+
+        if (triggerHud) ShowVolumeHudBriefly();
     }
 
     private static void ApplySpeakerVectorState(
@@ -1326,17 +1738,18 @@ public partial class MainWindow : Window
 
     private void ShowVolumeHudBriefly()
     {
-        UpdateVolumeDisplay();
+        UpdateVolumeDisplay(triggerHud: false);
         if (_currentState is IslandVisualState.IdlePill or IslandVisualState.CompactAudio)
         {
             _isVolumeHudVisible = true;
+            SetTimerHighFreq(true);
             ApplyActiveViewVisibility();
             _volumeHudTimer.Stop();
             _volumeHudTimer.Start();
         }
     }
 
-    // ==================== INTERACTION & DRAG-TO-MOVE ====================
+    // ==================== INTERACTION & WIN32 1:1 DRAG ====================
 
     private void IslandShell_MouseEnter(object sender, System.Windows.Input.MouseEventArgs e)
     {
@@ -1344,12 +1757,13 @@ public partial class MainWindow : Window
         SetTimerHighFreq(true);
         _collapseDelayTimer.Stop();
         _isVolumeHudVisible = false;
+        _isSystemHudVisible = false;
         EvaluateVisualState();
     }
 
     private void IslandShell_MouseLeave(object sender, System.Windows.Input.MouseEventArgs e)
     {
-        if (_isDragging) return;
+        if (_isDragging || _isEditingNote) return;
         _isHovered = false;
         _collapseDelayTimer.Stop();
         _collapseDelayTimer.Start();
@@ -1363,7 +1777,9 @@ public partial class MainWindow : Window
             if (IsInsideElement(dep, TabNavCapsule)
                 || IsInsideElement(dep, SeekBarContainer)
                 || IsInsideElement(dep, IdleVolTrack)
-                || IsInsideElement(dep, ShelfItemsPanel))
+                || IsInsideElement(dep, ShelfItemsPanel)
+                || IsInsideElement(dep, QuickNoteBox)
+                || IsInsideElement(dep, ClipboardListPanel))
             {
                 return;
             }
@@ -1458,8 +1874,7 @@ public partial class MainWindow : Window
 
     private void IslandShell_MouseWheel(object sender, MouseWheelEventArgs e)
     {
-        // Let Shelf horizontal scroll work naturally when on File tab
-        if (_currentState == IslandVisualState.Expanded && _activeTab == 1 && _settings.ShelfFiles.Count > 0)
+        if (_currentState == IslandVisualState.Expanded && (_activeTab == 1 || _activeTab == 3))
             return;
 
         float delta = e.Delta > 0 ? 0.04f : -0.04f;
@@ -1472,9 +1887,7 @@ public partial class MainWindow : Window
     {
         e.Handled = true;
         if (sender is System.Windows.Controls.Button btn && int.TryParse(btn.Tag?.ToString(), out int idx))
-        {
             SelectTab(idx, animate: true);
-        }
     }
 
     private void SettingsGearBtn_MouseDown(object sender, MouseButtonEventArgs e)
@@ -1514,7 +1927,7 @@ public partial class MainWindow : Window
         float ratio = (float)Math.Clamp(x / Math.Max(1.0, IdleVolTrack.ActualWidth), 0.0, 1.0);
         var (current, _) = _audioService.GetMasterVolume();
         _audioService.AdjustMasterVolume(ratio - current);
-        UpdateVolumeDisplay();
+        UpdateVolumeDisplay(triggerHud: false);
     }
 
     // ==================== HELPERS ====================
@@ -1582,13 +1995,20 @@ public partial class MainWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
+        SystemEvents.PowerModeChanged -= OnPowerModeChanged;
         _animTimer.Stop();
         _collapseDelayTimer.Stop();
         _volumeHudTimer.Stop();
+        _systemHudTimer.Stop();
+        _noteSaveTimer.Stop();
         _slowTimer.Stop();
+        StopBackdropVideo();
+        _clipboardService.Dispose();
         _mediaService.Dispose();
         _spectrumService.Dispose();
         _audioService.Dispose();
+        _lyricsService.Dispose();
+        _weatherService.Dispose();
         base.OnClosed(e);
     }
 }

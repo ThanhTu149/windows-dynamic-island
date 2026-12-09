@@ -134,7 +134,7 @@
                 <Grid>
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <Ellipse Width="10" Height="10" Fill="#FF60A5FA" Margin="0,0,9,0"/>
-                        <TextBlock Text="Cài đặt Dynamic Island v2.0" Foreground="#FFFFFFFF"
+                        <TextBlock Text="Cài đặt Dynamic Island v3.0" Foreground="#FFFFFFFF"
                                    FontSize="14" FontWeight="Bold"/>
                     </StackPanel>
                     <Button Style="{StaticResource IslandIconButton}" Width="28" Height="28"
@@ -245,7 +245,18 @@
                             </Grid>
                             <Slider x:Name="SensSlider" Minimum="50" Maximum="200" Value="115" ValueChanged="AnySlider_ValueChanged" Margin="0,0,0,6"/>
 
-                            <CheckBox x:Name="BassGlowCheck" Style="{StaticResource DarkCheckBox}" Content="Viền phát sáng nhấp nháy theo tiếng Bass" Checked="AnyCheck_Changed" Unchecked="AnyCheck_Changed"/>
+                            <!-- Border Style (v3.0 Apple Intelligence Aurora) -->
+                            <Grid Margin="0,4,0,8">
+                                <TextBlock Style="{StaticResource SettingLabel}" Text="Hiệu ứng viền phát sáng"/>
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                    <Button x:Name="BorderAuroraBtn" Style="{StaticResource SegmentBtn}" Content="Aurora AI" Tag="Aurora" Click="BorderStyleBtn_Click" Margin="0,0,5,0"/>
+                                    <Button x:Name="BorderBassBtn" Style="{StaticResource SegmentBtn}" Content="Bass Glow" Tag="BassGlow" Click="BorderStyleBtn_Click" Margin="0,0,5,0"/>
+                                    <Button x:Name="BorderMinimalBtn" Style="{StaticResource SegmentBtn}" Content="Tối giản" Tag="Minimal" Click="BorderStyleBtn_Click"/>
+                                </StackPanel>
+                            </Grid>
+
+                            <CheckBox x:Name="LiveLyricsCheck" Style="{StaticResource DarkCheckBox}" Content="Hiện lời bài hát đồng bộ theo nhịp giây (Live Lyrics)" Checked="AnyCheck_Changed" Unchecked="AnyCheck_Changed"/>
+                            <CheckBox x:Name="SystemHudCheck" Style="{StaticResource DarkCheckBox}" Content="Hiện Live HUD khi cắm/rút sạc &amp; bấm phím âm lượng" Checked="AnyCheck_Changed" Unchecked="AnyCheck_Changed"/>
                         </StackPanel>
                     </Border>
 
@@ -254,18 +265,24 @@
                         <StackPanel>
                             <TextBlock Style="{StaticResource SectionTitle}" Text="Cá nhân hóa trạng thái chờ (Idle)"/>
 
-                            <CheckBox x:Name="ShowIdleWpCheck" Style="{StaticResource DarkCheckBox}" Content="Hiển thị ảnh nền riêng (Anime / Custom) lúc không nghe nhạc"
+                            <CheckBox x:Name="ShowIdleWpCheck" Style="{StaticResource DarkCheckBox}" Content="Hiển thị ảnh / Video MP4 động (Anime) lúc không nghe nhạc"
                                       Checked="AnyCheck_Changed" Unchecked="AnyCheck_Changed" Margin="0,0,0,8"/>
 
                             <TextBlock Style="{StaticResource SettingLabel}" Text="Lời chào hiển thị khi rê chuột vào:" Margin="0,0,0,5"/>
                             <TextBox x:Name="GreetingTextBox" Style="{StaticResource DarkTextBox}" TextChanged="GreetingTextBox_TextChanged" Margin="0,0,0,10"/>
 
-                            <TextBlock x:Name="IdleWpPathText" Text="Ảnh nền: (Chưa chọn)" Foreground="#88FFFFFF"
+                            <CheckBox x:Name="ShowWeatherCheck" Style="{StaticResource DarkCheckBox}" Content="Hiển thị thời tiết mini cạnh đồng hồ (tự nhận diện vị trí)"
+                                      Checked="AnyCheck_Changed" Unchecked="AnyCheck_Changed" Margin="0,0,0,6"/>
+                            <TextBox x:Name="WeatherCityTextBox" Style="{StaticResource DarkTextBox}" TextChanged="WeatherCityTextBox_TextChanged"
+                                     ToolTip="Để trống để tự động xác định thành phố (hoặc nhập vd: Ho Chi Minh, Hanoi)" Margin="0,0,0,10"/>
+
+                            <TextBlock x:Name="IdleWpPathText" Text="Nền Idle: (Chưa chọn)" Foreground="#88FFFFFF"
                                        FontSize="10.5" TextTrimming="CharacterEllipsis" Margin="0,0,0,7"/>
                             <StackPanel Orientation="Horizontal">
-                                <Button Style="{StaticResource SegmentBtn}" Content="Chọn ảnh nền từ máy..." Click="PickWallpaperBtn_Click" Margin="0,0,8,0"/>
-                                <Button Style="{StaticResource SegmentBtn}" Content="Dùng nền Furina Anime" Click="UseFurinaBtn_Click" Margin="0,0,8,0"/>
-                                <Button Style="{StaticResource SegmentBtn}" Content="Xóa ảnh" Click="ClearWallpaperBtn_Click"/>
+                                <Button Style="{StaticResource SegmentBtn}" Content="Chọn ảnh / MP4..." Click="PickWallpaperBtn_Click" Margin="0,0,6,0"/>
+                                <Button Style="{StaticResource SegmentBtn}" Content="Video Furina" Click="UseFurinaVideoBtn_Click" Margin="0,0,6,0"/>
+                                <Button Style="{StaticResource SegmentBtn}" Content="Ảnh Furina" Click="UseFurinaBtn_Click" Margin="0,0,6,0"/>
+                                <Button Style="{StaticResource SegmentBtn}" Content="Xóa" Click="ClearWallpaperBtn_Click"/>
                             </StackPanel>
                         </StackPanel>
                     </Border>

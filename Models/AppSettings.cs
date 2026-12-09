@@ -5,22 +5,29 @@ public sealed class AppSettings
     // Appearance & layout
     public string ScalePreset { get; set; } = "Standard"; // Compact, Standard, Large
     public double CornerRadiusMax { get; set; } = 30.0;
-    public double BackdropBlurRadius { get; set; } = 18.0;
+    public double BackdropBlurRadius { get; set; } = 16.0;
     public double BackdropOpacity { get; set; } = 0.88;
-    public double BackdropDarkness { get; set; } = 0.58;
+    public double BackdropDarkness { get; set; } = 0.56;
     public bool LockPosition { get; set; } = false;
     public bool AutoHideOnFullscreen { get; set; } = false;
     public double? SavedLeft { get; set; }
     public double? SavedTop { get; set; }
 
-    // FFT Audio Visualizer
+    // FFT Audio Visualizer & Border Style (v3.0 Aurora Glow)
     public string VisualizerStyle { get; set; } = "Mirror7"; // Bars5, Mirror7, Wave9
     public string VisualizerColorMode { get; set; } = "Artwork"; // Artwork, Custom, Rainbow
     public string CustomAccentHex { get; set; } = "#60A5FA";
     public double VisualizerSensitivity { get; set; } = 1.15;
+    public string BorderStyle { get; set; } = "Aurora"; // Aurora, BassGlow, Minimal
     public bool BassGlowBorder { get; set; } = true;
 
-    // Idle Personalization
+    // v3.0 Live Lyrics & System HUD
+    public bool ShowLiveLyrics { get; set; } = true;
+    public bool ShowSystemLiveHud { get; set; } = true;
+    public bool ShowWeather { get; set; } = true;
+    public string WeatherCity { get; set; } = ""; // Empty = auto-detect by IP
+
+    // Idle Personalization (supports PNG/JPG/WEBP/GIF & MP4 video!)
     public bool ShowIdleWallpaper { get; set; } = true;
     public string IdleWallpaperPath { get; set; } = "";
     public string IdleGreeting { get; set; } = "Dynamic Island";
@@ -29,7 +36,8 @@ public sealed class AppSettings
     public int PomodoroFocusMinutes { get; set; } = 25;
     public int PomodoroBreakMinutes { get; set; } = 5;
 
-    // File Shelf persisted paths
+    // Quick Note & File Shelf persisted state
+    public string QuickNoteText { get; set; } = "";
     public List<string> ShelfFiles { get; set; } = new();
 
     public double GetScaleFactor() => ScalePreset switch

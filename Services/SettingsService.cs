@@ -49,16 +49,28 @@ public static class SettingsService
             catch { }
         }
 
-        // Auto-detect pre-prepared local idle wallpaper if unset on first v2 launch
+        // Auto-upgrade local Furina wallpaper to animated MP4 if present on user's machine
+        string localMp4 = Path.Combine(AppDataDir, "furina_idle.mp4");
+        string localPng = Path.Combine(AppDataDir, "furina_idle.png");
         if (!existed && string.IsNullOrWhiteSpace(settings.IdleWallpaperPath))
         {
-            string localAnime = Path.Combine(AppDataDir, "furina_idle.png");
-            if (File.Exists(localAnime))
+            if (File.Exists(localMp4))
             {
-                settings.IdleWallpaperPath = localAnime;
+                settings.IdleWallpaperPath = localMp4;
                 settings.IdleGreeting = "Chào DuDu ✨";
                 Save(settings);
             }
+            else if (File.Exists(localPng))
+            {
+                settings.IdleWallpaperPath = localPng;
+                settings.IdleGreeting = "Chào DuDu ✨";
+                Save(settings);
+            }
+        }
+        else if (existed && string.Equals(settings.IdleWallpaperPath, localPng, StringComparison.OrdinalIgnoreCase) && File.Exists(localMp4))
+        {
+            settings.IdleWallpaperPath = localMp4;
+            Save(settings);
         }
 
         // Prune non-existent shelf files

@@ -108,7 +108,7 @@ public partial class App : System.Windows.Application
         _trayIcon = new Forms.NotifyIcon
         {
             Icon = CreatePillTrayIcon(),
-            Text = "Dynamic Island v2.0 for Windows",
+            Text = "Dynamic Island v3.0 for Windows",
             Visible = true,
             ContextMenuStrip = menu
         };
