@@ -33,18 +33,36 @@ A lightweight, native **macOS / iOS-inspired Dynamic Island** for Windows 10 & W
 | **Click Speaker Icon** | Mute / Unmute Windows audio |
 | **Click `1/2 ⇄` Badge** | Switch between multiple active media players |
 
-## Requirements
+## Download (No .NET Required)
+
+1. Go to [**Releases**](https://github.com/ThanhTu149/windows-dynamic-island/releases/latest) and download **`DynamicIsland-v*-win-x64.exe`**.
+2. Double-click to run directly — completely standalone, no installation needed.
+3. Right-click the tray icon in the taskbar to enable **Start with Windows** or **Auto-hide on Fullscreen**.
+
+> **Note:** Because the binary is not code-signed with a paid certificate, Windows SmartScreen may show a prompt on first launch — click **More info → Run anyway** (or build directly from source below).
+
+## Requirements (Build from Source)
 
 - Windows 10 (build 19041+) or Windows 11
-- [.NET 10 SDK / Desktop Runtime](https://dotnet.microsoft.com/) (to build from source)
+- [.NET 10 SDK](https://dotnet.microsoft.com/)
 
-## Build & Run
+## Build & Run from Source
 
 ```powershell
 git clone https://github.com/ThanhTu149/windows-dynamic-island.git
 cd windows-dynamic-island
 dotnet build -c Release
 .\bin\Release\net10.0-windows10.0.19041.0\DynamicIsland.exe
+```
+
+Or package your own standalone single-file `.exe`:
+
+```powershell
+dotnet publish -c Release -r win-x64 --self-contained true `
+  -p:PublishSingleFile=true `
+  -p:IncludeNativeLibrariesForSelfExtract=true `
+  -p:EnableCompressionInSingleFile=true `
+  -p:DebugType=none -p:DebugSymbols=false -o publish
 ```
 
 ## Project Structure
