@@ -74,11 +74,16 @@ public partial class MainWindow : Window
     private int _pomoRemainingSeconds = 25 * 60;
     private DateTime _pomoFlashUntilUtc = DateTime.MinValue;
 
-    // Drag-to-move window state
+    // Drag-to-move window state (direct Win32 physical pixels -> 120fps silky smooth)
+    private IntPtr _windowHandle;
     private bool _isPointerDown;
     private bool _isDragging;
-    private System.Windows.Point _dragMouseStartDip;
-    private System.Windows.Point _dragWinStart;
+    private NativeWindowHelper.POINT _dragStartCursorPx;
+    private int _dragStartWinX;
+    private int _dragStartWinY;
+    private int _dragWinWidthPx;
+    private readonly SolidColorBrush _borderBrush = new(Color.FromArgb(56, 255, 255, 255));
+    private bool _isSamplingSystem;
 
     // Drag-out state for File Shelf tiles
     private System.Windows.Point _shelfDragStart;
@@ -93,10 +98,12 @@ public partial class MainWindow : Window
         _settings = settings;
         InitializeComponent();
 
+        IslandShell.BorderBrush = _borderBrush;
         IslandContentGrid.SizeChanged += (_, _) => UpdateRoundedClip();
 
         SourceInitialized += (_, _) =>
         {
+            _windowHandle = new WindowInteropHelper(this).Handle;
             NativeWindowHelper.ConfigureOverlayStyle(this);
             RestoreSavedOrDefaultPosition();
         };
@@ -336,6 +343,9 @@ public partial class MainWindow : Window
 
     private void OnAnimationTick(object? sender, EventArgs e)
     {
+        // Keep 100% of UI thread dedicated to buttery-smooth Win32 dragging while moving the window
+        if (_isDragging) return;
+
         UpdateRoundedClip();
 
         float rawPeak = _audioService.GetMasterPeak();
@@ -417,13 +427,13 @@ public partial class MainWindow : Window
         {
             double pulse = 0.5 + 0.5 * Math.Sin(DateTime.UtcNow.Millisecond * 0.025);
             byte a = (byte)(120 + 135 * pulse);
-            IslandShell.BorderBrush = new SolidColorBrush(Color.FromArgb(a, 251, 113, 133));
+            _borderBrush.Color = Color.FromArgb(a, 251, 113, 133);
             return;
         }
 
         if (_isExternalFileDragging)
         {
-            IslandShell.BorderBrush = new SolidColorBrush(Color.FromArgb(230, 96, 165, 250));
+            _borderBrush.Color = Color.FromArgb(230, 96, 165, 250);
             return;
         }
 
@@ -435,11 +445,11 @@ public partial class MainWindow : Window
             byte r = (byte)Math.Clamp(255 * (1 - punch) + accent.R * punch, 0, 255);
             byte g = (byte)Math.Clamp(255 * (1 - punch) + accent.G * punch, 0, 255);
             byte b = (byte)Math.Clamp(255 * (1 - punch) + accent.B * punch, 0, 255);
-            IslandShell.BorderBrush = new SolidColorBrush(Color.FromArgb(a, r, g, b));
+            _borderBrush.Color = Color.FromArgb(a, r, g, b);
         }
         else
         {
-            IslandShell.BorderBrush = new SolidColorBrush(Color.FromArgb(56, 255, 255, 255));
+            _borderBrush.Color = Color.FromArgb(56, 255, 255, 255);
         }
     }
 
@@ -743,13 +753,18 @@ public partial class MainWindow : Window
         }
     }
 
-    private void SelectTab(int tabIndex)
+    private void SelectTab(int tabIndex, bool animate = false)
     {
-        _activeTab = Math.Clamp(tabIndex, 0, 3);
-        var activeBg = new SolidColorBrush(Color.FromArgb(46, 255, 255, 255));
+        int clamped = Math.Clamp(tabIndex, 0, 3);
+        bool changed = clamped != _activeTab;
+        _activeTab = clamped;
+
+        var activeBg = new SolidColorBrush(Color.FromArgb(54, 255, 255, 255));
+        activeBg.Freeze();
         var activeFg = System.Windows.Media.Brushes.White;
         var inactiveBg = System.Windows.Media.Brushes.Transparent;
-        var inactiveFg = new SolidColorBrush(Color.FromArgb(165, 255, 255, 255));
+        var inactiveFg = new SolidColorBrush(Color.FromArgb(172, 255, 255, 255));
+        inactiveFg.Freeze();
 
         System.Windows.Controls.Button[] tabs = { TabMusicBtn, TabShelfBtn, TabPomodoroBtn, TabSystemBtn };
         for (int i = 0; i < tabs.Length; i++)
@@ -760,10 +775,31 @@ public partial class MainWindow : Window
 
         UpdateExpandedTabPanels();
 
+        if (animate && changed)
+        {
+            UIElement activePanel = _activeTab switch
+            {
+                0 => HasActiveAudioOrMedia() ? ExpandedMediaContent : ExpandedIdleContent,
+                1 => ExpandedShelfContent,
+                2 => ExpandedPomodoroContent,
+                _ => ExpandedSystemContent
+            };
+            AnimateTabEntrance(activePanel);
+        }
+
         if (_activeTab == 3)
         {
-            UpdateSystemMonitorUi();
+            UpdateSystemMonitorUiAsync();
         }
+    }
+
+    private static void AnimateTabEntrance(UIElement panel)
+    {
+        var tt = new TranslateTransform(0, 5);
+        panel.RenderTransform = tt;
+        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+        panel.BeginAnimation(OpacityProperty, new DoubleAnimation(0.0, 1.0, TimeSpan.FromMilliseconds(140)) { EasingFunction = ease });
+        tt.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(5.0, 0.0, TimeSpan.FromMilliseconds(150)) { EasingFunction = ease });
     }
 
     private void UpdateExpandedTabPanels()
@@ -784,7 +820,7 @@ public partial class MainWindow : Window
 
         if (_currentState == IslandVisualState.Expanded && _activeTab == 3)
         {
-            UpdateSystemMonitorUi();
+            UpdateSystemMonitorUiAsync();
         }
 
         if (!_isManuallyHidden)
@@ -1157,35 +1193,44 @@ public partial class MainWindow : Window
         RebuildShelfUi();
     }
 
-    // ==================== SYSTEM MONITOR ====================
+    // ==================== SYSTEM MONITOR (NON-BLOCKING ASYNC) ====================
 
-    private void UpdateSystemMonitorUi()
+    private async void UpdateSystemMonitorUiAsync()
     {
-        var stats = _systemMonitor.Sample();
-        SysCpuText.Text = $"{stats.CpuPercent:F0}%";
-        SysRamText.Text = $"{stats.RamUsedGb:F1} / {stats.RamTotalGb:F0} GB";
-        SysNetDownText.Text = $"↓ {SystemMonitorService.FormatSpeed(stats.DownloadBytesPerSec)}";
-        SysNetUpText.Text = $"↑ {SystemMonitorService.FormatSpeed(stats.UploadBytesPerSec)}";
-
-        double barMax = 158.0 * _settings.GetScaleFactor();
-        SysCpuBar.Width = Math.Max(4, barMax * (stats.CpuPercent / 100.0));
-        SysRamBar.Width = Math.Max(4, barMax * (stats.RamPercent / 100.0));
-
+        if (_isSamplingSystem) return;
+        _isSamplingSystem = true;
         try
         {
-            var power = Forms.SystemInformation.PowerStatus;
-            if (power.BatteryChargeStatus != Forms.BatteryChargeStatus.NoSystemBattery)
+            var stats = await Task.Run(() => _systemMonitor.Sample());
+            SysCpuText.Text = $"{stats.CpuPercent:F0}%";
+            SysRamText.Text = $"{stats.RamUsedGb:F1} / {stats.RamTotalGb:F0} GB";
+            SysNetDownText.Text = $"↓ {SystemMonitorService.FormatSpeed(stats.DownloadBytesPerSec)}";
+            SysNetUpText.Text = $"↑ {SystemMonitorService.FormatSpeed(stats.UploadBytesPerSec)}";
+
+            double barMax = 158.0 * _settings.GetScaleFactor();
+            SysCpuBar.Width = Math.Max(4, barMax * (stats.CpuPercent / 100.0));
+            SysRamBar.Width = Math.Max(4, barMax * (stats.RamPercent / 100.0));
+
+            try
             {
-                int pct = (int)Math.Round(power.BatteryLifePercent * 100);
-                string status = power.PowerLineStatus == Forms.PowerLineStatus.Online ? "Đang sạc" : "Dùng pin";
-                SysPowerText.Text = $"{pct}% • {status}";
+                var power = Forms.SystemInformation.PowerStatus;
+                if (power.BatteryChargeStatus != Forms.BatteryChargeStatus.NoSystemBattery)
+                {
+                    int pct = (int)Math.Round(power.BatteryLifePercent * 100);
+                    string status = power.PowerLineStatus == Forms.PowerLineStatus.Online ? "Đang sạc" : "Dùng pin";
+                    SysPowerText.Text = $"{pct}% • {status}";
+                }
+                else
+                {
+                    SysPowerText.Text = "Nguồn AC (Desktop)";
+                }
             }
-            else
-            {
-                SysPowerText.Text = "Nguồn AC (Desktop)";
-            }
+            catch { }
         }
-        catch { }
+        finally
+        {
+            _isSamplingSystem = false;
+        }
     }
 
     // ==================== CLOCK, BATTERY & VOLUME ====================
@@ -1310,32 +1355,35 @@ public partial class MainWindow : Window
         _collapseDelayTimer.Start();
     }
 
-    private System.Windows.Point GetCursorDipPosition()
-    {
-        NativeWindowHelper.GetCursorPos(out var pt);
-        var source = PresentationSource.FromVisual(this);
-        if (source?.CompositionTarget != null)
-        {
-            var m = source.CompositionTarget.TransformFromDevice;
-            return new System.Windows.Point(pt.X * m.M11, pt.Y * m.M22);
-        }
-        return new System.Windows.Point(pt.X, pt.Y);
-    }
-
     private void IslandShell_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
         if (e.OriginalSource is DependencyObject dep)
         {
             if (FindParent<System.Windows.Controls.Button>(dep) != null) return;
-            if (IsInsideElement(dep, SeekBarContainer) || IsInsideElement(dep, IdleVolTrack) || IsInsideElement(dep, ShelfItemsPanel)) return;
+            if (IsInsideElement(dep, TabNavCapsule)
+                || IsInsideElement(dep, SeekBarContainer)
+                || IsInsideElement(dep, IdleVolTrack)
+                || IsInsideElement(dep, ShelfItemsPanel))
+            {
+                return;
+            }
         }
 
         if (_settings.LockPosition) return;
 
+        if (_windowHandle == IntPtr.Zero)
+            _windowHandle = new WindowInteropHelper(this).Handle;
+
+        NativeWindowHelper.GetCursorPos(out _dragStartCursorPx);
+        if (NativeWindowHelper.GetWindowRect(_windowHandle, out var rect))
+        {
+            _dragStartWinX = rect.Left;
+            _dragStartWinY = rect.Top;
+            _dragWinWidthPx = rect.Right - rect.Left;
+        }
+
         _isPointerDown = true;
         _isDragging = false;
-        _dragMouseStartDip = GetCursorDipPosition();
-        _dragWinStart = new System.Windows.Point(Left, Top);
         IslandShell.CaptureMouse();
     }
 
@@ -1343,11 +1391,11 @@ public partial class MainWindow : Window
     {
         if (!_isPointerDown || e.LeftButton != MouseButtonState.Pressed) return;
 
-        var cur = GetCursorDipPosition();
-        double dx = cur.X - _dragMouseStartDip.X;
-        double dy = cur.Y - _dragMouseStartDip.Y;
+        NativeWindowHelper.GetCursorPos(out var curPx);
+        int dx = curPx.X - _dragStartCursorPx.X;
+        int dy = curPx.Y - _dragStartCursorPx.Y;
 
-        if (!_isDragging && (Math.Abs(dx) > 4 || Math.Abs(dy) > 4))
+        if (!_isDragging && (Math.Abs(dx) > 3 || Math.Abs(dy) > 3))
         {
             _isDragging = true;
             IslandShell.Cursor = System.Windows.Input.Cursors.SizeAll;
@@ -1355,13 +1403,15 @@ public partial class MainWindow : Window
 
         if (_isDragging)
         {
-            double minX = SystemParameters.VirtualScreenLeft - Width / 2.0 + 40;
-            double maxX = SystemParameters.VirtualScreenLeft + SystemParameters.VirtualScreenWidth - Width / 2.0 - 40;
-            double minY = SystemParameters.VirtualScreenTop;
-            double maxY = SystemParameters.VirtualScreenTop + SystemParameters.VirtualScreenHeight - 50;
+            var vs = Forms.SystemInformation.VirtualScreen;
+            int minX = vs.Left - _dragWinWidthPx / 2 + 50;
+            int maxX = vs.Right - _dragWinWidthPx / 2 - 50;
+            int minY = vs.Top;
+            int maxY = vs.Bottom - 60;
 
-            Left = Math.Clamp(_dragWinStart.X + dx, minX, maxX);
-            Top = Math.Clamp(_dragWinStart.Y + dy, minY, maxY);
+            int nextX = Math.Clamp(_dragStartWinX + dx, minX, maxX);
+            int nextY = Math.Clamp(_dragStartWinY + dy, minY, maxY);
+            NativeWindowHelper.MoveWindowDirect(_windowHandle, nextX, nextY);
         }
     }
 
@@ -1375,6 +1425,16 @@ public partial class MainWindow : Window
 
         if (wasDragging)
         {
+            if (NativeWindowHelper.GetWindowRect(_windowHandle, out var rect))
+            {
+                var source = PresentationSource.FromVisual(this);
+                if (source?.CompositionTarget != null)
+                {
+                    var m = source.CompositionTarget.TransformFromDevice;
+                    Left = rect.Left * m.M11;
+                    Top = rect.Top * m.M22;
+                }
+            }
             _settings.SavedLeft = Left;
             _settings.SavedTop = Top;
             SettingsService.Save(_settings);
@@ -1408,16 +1468,16 @@ public partial class MainWindow : Window
         e.Handled = true;
     }
 
-    private void TabButton_Click(object sender, RoutedEventArgs e)
+    private void TabButton_MouseDown(object sender, MouseButtonEventArgs e)
     {
         e.Handled = true;
         if (sender is System.Windows.Controls.Button btn && int.TryParse(btn.Tag?.ToString(), out int idx))
         {
-            SelectTab(idx);
+            SelectTab(idx, animate: true);
         }
     }
 
-    private void SettingsGearBtn_Click(object sender, RoutedEventArgs e)
+    private void SettingsGearBtn_MouseDown(object sender, MouseButtonEventArgs e)
     {
         e.Handled = true;
         OpenSettingsRequested?.Invoke();

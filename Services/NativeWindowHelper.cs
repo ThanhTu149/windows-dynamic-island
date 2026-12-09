@@ -12,6 +12,7 @@ public static class NativeWindowHelper
     private static readonly IntPtr HWND_TOPMOST = new(-1);
     private const uint SWP_NOMOVE = 0x0002;
     private const uint SWP_NOSIZE = 0x0001;
+    private const uint SWP_NOZORDER = 0x0004;
     private const uint SWP_NOACTIVATE = 0x0010;
 
     [StructLayout(LayoutKind.Sequential)]
@@ -22,7 +23,7 @@ public static class NativeWindowHelper
     }
 
     [StructLayout(LayoutKind.Sequential)]
-    private struct RECT
+    public struct RECT
     {
         public int Left;
         public int Top;
@@ -46,7 +47,7 @@ public static class NativeWindowHelper
     private static extern IntPtr GetForegroundWindow();
 
     [DllImport("user32.dll")]
-    private static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
+    public static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
 
     [DllImport("user32.dll", CharSet = CharSet.Auto)]
     private static extern int GetClassName(IntPtr hWnd, System.Text.StringBuilder lpClassName, int nMaxCount);
@@ -66,6 +67,15 @@ public static class NativeWindowHelper
         var handle = new WindowInteropHelper(window).Handle;
         if (handle == IntPtr.Zero) return;
         SetWindowPos(handle, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    }
+
+    /// <summary>
+    /// Moves the overlay directly via Win32 SetWindowPos in physical pixels (zero WPF layout pass -> 120fps silky drag).
+    /// </summary>
+    public static void MoveWindowDirect(IntPtr handle, int xPx, int yPx)
+    {
+        if (handle == IntPtr.Zero) return;
+        SetWindowPos(handle, IntPtr.Zero, xPx, yPx, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOZORDER);
     }
 
     public static bool IsForegroundFullscreen(Window ownWindow)

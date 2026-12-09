@@ -11,6 +11,9 @@
         ShowInTaskbar="False"
         Topmost="True"
         AllowDrop="True"
+        FontFamily="{StaticResource AppFont}"
+        TextOptions.TextFormattingMode="Ideal"
+        TextOptions.TextRenderingMode="Grayscale"
         SnapsToDevicePixels="True"
         UseLayoutRounding="True"
         PreviewDragEnter="Window_PreviewDragEnter"
@@ -89,8 +92,7 @@
                                Grid.Column="1"
                                Text="20:30"
                                Foreground="#F5FFFFFF"
-                               FontFamily="Segoe UI Variable Text, Segoe UI"
-                               FontSize="12.5"
+                               FontSize="12"
                                FontWeight="SemiBold"
                                VerticalAlignment="Center"/>
 
@@ -113,8 +115,7 @@
                         <TextBlock x:Name="IdleBatteryText"
                                    Text="100%"
                                    Foreground="#B8FFFFFF"
-                                   FontFamily="Segoe UI Variable Text, Segoe UI"
-                                   FontSize="11.5"
+                                   FontSize="11"
                                    FontWeight="Medium"
                                    VerticalAlignment="Center"
                                    Margin="0,0,5,0"/>
@@ -161,8 +162,7 @@
                                Grid.Column="1"
                                Text="Đang phát nhạc..."
                                Foreground="#F5FFFFFF"
-                               FontFamily="Segoe UI Variable Text, Segoe UI"
-                               FontSize="12"
+                               FontSize="11.5"
                                FontWeight="SemiBold"
                                TextTrimming="CharacterEllipsis"
                                VerticalAlignment="Center"
@@ -230,19 +230,19 @@
                             </Canvas>
                         </Viewbox>
 
-                        <!-- 4 Capsule Tabs -->
-                        <Border Grid.Column="1" HorizontalAlignment="Center" Background="#16FFFFFF" CornerRadius="12" Padding="2.5">
+                        <!-- 4 Capsule Tabs (instant response on PreviewMouseLeftButtonDown) -->
+                        <Border x:Name="TabNavCapsule" Grid.Column="1" HorizontalAlignment="Center" Background="#1AFFFFFF" CornerRadius="12" Padding="3">
                             <StackPanel Orientation="Horizontal">
-                                <Button x:Name="TabMusicBtn" Style="{StaticResource IslandTabButton}" Content="Nhạc" Click="TabButton_Click" Tag="0"/>
-                                <Button x:Name="TabShelfBtn" Style="{StaticResource IslandTabButton}" Content="File" Click="TabButton_Click" Tag="1"/>
-                                <Button x:Name="TabPomodoroBtn" Style="{StaticResource IslandTabButton}" Content="Học bài" Click="TabButton_Click" Tag="2"/>
-                                <Button x:Name="TabSystemBtn" Style="{StaticResource IslandTabButton}" Content="Hệ thống" Click="TabButton_Click" Tag="3"/>
+                                <Button x:Name="TabMusicBtn" Style="{StaticResource IslandTabButton}" Content="Nhạc" PreviewMouseLeftButtonDown="TabButton_MouseDown" Tag="0"/>
+                                <Button x:Name="TabShelfBtn" Style="{StaticResource IslandTabButton}" Content="File" PreviewMouseLeftButtonDown="TabButton_MouseDown" Tag="1"/>
+                                <Button x:Name="TabPomodoroBtn" Style="{StaticResource IslandTabButton}" Content="Học bài" PreviewMouseLeftButtonDown="TabButton_MouseDown" Tag="2"/>
+                                <Button x:Name="TabSystemBtn" Style="{StaticResource IslandTabButton}" Content="Hệ thống" PreviewMouseLeftButtonDown="TabButton_MouseDown" Tag="3"/>
                             </StackPanel>
                         </Border>
 
                         <!-- Settings Gear Button (SF Symbols gearshape.fill) -->
                         <Button x:Name="SettingsGearBtn" Grid.Column="2" Style="{StaticResource IslandIconButton}"
-                                Width="26" Height="26" Click="SettingsGearBtn_Click" ToolTip="Cài đặt giao diện &amp; tùy biến">
+                                Width="28" Height="28" PreviewMouseLeftButtonDown="SettingsGearBtn_MouseDown" ToolTip="Cài đặt giao diện &amp; tùy biến">
                             <Viewbox Width="14" Height="14">
                                 <Canvas Width="24" Height="24">
                                     <Path Fill="#CCFFFFFF" Data="M 19.14,12.94 C 19.18,12.64 19.2,12.33 19.2,12 C 19.2,11.67 19.18,11.36 19.14,11.06 L 21.17,9.48 C 21.35,9.34 21.4,9.07 21.28,8.86 L 19.36,5.54 C 19.24,5.33 18.98,5.25 18.77,5.33 L 16.38,6.29 C 15.88,5.91 15.35,5.59 14.76,5.35 L 14.4,2.81 C 14.36,2.58 14.16,2.4 13.92,2.4 L 10.08,2.4 C 9.84,2.4 9.65,2.58 9.61,2.81 L 9.25,5.35 C 8.66,5.59 8.12,5.92 7.63,6.29 L 5.24,5.33 C 5.02,5.25 4.77,5.33 4.65,5.54 L 2.73,8.86 C 2.61,9.08 2.66,9.34 2.84,9.48 L 4.87,11.06 C 4.83,11.36 4.8,11.68 4.8,12 C 4.8,12.32 4.82,12.64 4.87,12.94 L 2.84,14.52 C 2.66,14.66 2.61,14.93 2.73,15.14 L 4.65,18.46 C 4.77,18.67 5.03,18.75 5.24,18.67 L 7.63,17.71 C 8.13,18.09 8.66,18.41 9.25,18.65 L 9.61,21.19 C 9.65,21.42 9.84,21.6 10.08,21.6 L 13.92,21.6 C 14.16,21.6 14.36,21.42 14.39,21.19 L 14.75,18.65 C 15.34,18.41 15.88,18.08 16.37,17.71 L 18.76,18.67 C 18.98,18.75 19.23,18.67 19.35,18.46 L 21.27,15.14 C 21.39,14.92 21.34,14.66 21.16,14.52 Z M 12,15.6 C 10.01,15.6 8.4,13.99 8.4,12 C 8.4,10.01 10.01,8.4 12,8.4 C 13.99,8.4 15.6,10.01 15.6,12 C 15.6,13.99 13.99,15.6 12,15.6 Z"/>
@@ -291,15 +291,14 @@
                                 <TextBlock x:Name="ExpandedTitleText"
                                            Text="Song Title"
                                            Foreground="#FFFFFFFF"
-                                           FontFamily="Segoe UI Variable Text, Segoe UI"
-                                           FontSize="14.5"
+                                           FontSize="13.5"
                                            FontWeight="SemiBold"
                                            TextTrimming="CharacterEllipsis"/>
                                 <TextBlock x:Name="ExpandedArtistText"
                                            Text="Artist"
                                            Foreground="#A8FFFFFF"
-                                           FontFamily="Segoe UI Variable Text, Segoe UI"
-                                           FontSize="12"
+                                           FontSize="11.5"
+                                           FontWeight="Medium"
                                            TextTrimming="CharacterEllipsis"
                                            Margin="0,2,0,0"/>
                                 <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
@@ -430,13 +429,13 @@
                             </Grid.ColumnDefinitions>
                             <StackPanel Grid.Column="0" VerticalAlignment="Center">
                                 <TextBlock x:Name="ExpandedGreetingText" Text="Chào DuDu ✨" Foreground="#E693C5FD"
-                                           FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="12" FontWeight="SemiBold"
+                                           FontSize="11.5" FontWeight="SemiBold"
                                            TextTrimming="CharacterEllipsis"/>
                                 <TextBlock x:Name="ExpandedClockText" Text="20:30" Foreground="#FFFFFFFF"
-                                           FontFamily="Segoe UI Variable Display, Segoe UI" FontSize="28" FontWeight="Bold"
-                                           Margin="0,-2,0,0"/>
+                                           FontSize="27" FontWeight="Bold"
+                                           Margin="0,-1,0,0"/>
                                 <TextBlock x:Name="ExpandedDateText" Text="Thứ 4, 09/12/2026" Foreground="#A8FFFFFF"
-                                           FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="11.5"/>
+                                           FontSize="11" FontWeight="Medium"/>
                             </StackPanel>
 
                             <StackPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center">
@@ -538,7 +537,7 @@
                                                FontSize="10.5" FontWeight="SemiBold"/>
                                 </Border>
                                 <TextBlock x:Name="PomoTimeDisplay" Text="25:00" Foreground="#FFFFFFFF"
-                                           FontFamily="Segoe UI Variable Display, Segoe UI" FontSize="34" FontWeight="Bold"
+                                           FontSize="32" FontWeight="Bold"
                                            Margin="0,2,0,0"/>
                             </StackPanel>
 

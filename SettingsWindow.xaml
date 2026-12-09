@@ -9,6 +9,9 @@
         Background="Transparent"
         ResizeMode="NoResize"
         WindowStartupLocation="CenterScreen"
+        FontFamily="{StaticResource AppFont}"
+        TextOptions.TextFormattingMode="Ideal"
+        TextOptions.TextRenderingMode="Grayscale"
         SnapsToDevicePixels="True"
         UseLayoutRounding="True">
 
@@ -24,23 +27,21 @@
 
         <Style x:Key="SectionTitle" TargetType="TextBlock">
             <Setter Property="Foreground" Value="#F2FFFFFF"/>
-            <Setter Property="FontFamily" Value="Segoe UI Variable Text, Segoe UI"/>
-            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontSize" Value="12.5"/>
             <Setter Property="FontWeight" Value="Bold"/>
             <Setter Property="Margin" Value="0,0,0,10"/>
         </Style>
 
         <Style x:Key="SettingLabel" TargetType="TextBlock">
             <Setter Property="Foreground" Value="#D6FFFFFF"/>
-            <Setter Property="FontFamily" Value="Segoe UI Variable Text, Segoe UI"/>
-            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="FontWeight" Value="Medium"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
 
         <Style x:Key="ValueText" TargetType="TextBlock">
             <Setter Property="Foreground" Value="#FF93C5FD"/>
-            <Setter Property="FontFamily" Value="Segoe UI Variable Text, Segoe UI"/>
-            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="FontSize" Value="11"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
             <Setter Property="HorizontalAlignment" Value="Right"/>
@@ -134,7 +135,7 @@
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <Ellipse Width="10" Height="10" Fill="#FF60A5FA" Margin="0,0,9,0"/>
                         <TextBlock Text="Cài đặt Dynamic Island v2.0" Foreground="#FFFFFFFF"
-                                   FontFamily="Segoe UI Variable Display, Segoe UI" FontSize="14.5" FontWeight="Bold"/>
+                                   FontSize="14" FontWeight="Bold"/>
                     </StackPanel>
                     <Button Style="{StaticResource IslandIconButton}" Width="28" Height="28"
                             HorizontalAlignment="Right" Click="CloseBtn_Click" ToolTip="Đóng">
