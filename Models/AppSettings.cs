@@ -21,11 +21,13 @@ public sealed class AppSettings
     public string BorderStyle { get; set; } = "Aurora"; // Aurora, BassGlow, Minimal
     public bool BassGlowBorder { get; set; } = true;
 
-    // v3.0 Live Lyrics & System HUD
+    // v3.0 / v3.1 Live Lyrics, System HUD & Dynamic Motion
     public bool ShowLiveLyrics { get; set; } = true;
     public bool ShowSystemLiveHud { get; set; } = true;
     public bool ShowWeather { get; set; } = true;
     public string WeatherCity { get; set; } = ""; // Empty = auto-detect by IP
+    public bool AnimateAlbumArt { get; set; } = true;
+    public bool LiveVideoBackdrop { get; set; } = true;
 
     // Idle Personalization (supports PNG/JPG/WEBP/GIF & MP4 video!)
     public bool ShowIdleWallpaper { get; set; } = true;

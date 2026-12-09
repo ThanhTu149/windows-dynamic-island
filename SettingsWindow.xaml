@@ -256,6 +256,8 @@
                             </Grid>
 
                             <CheckBox x:Name="LiveLyricsCheck" Style="{StaticResource DarkCheckBox}" Content="Hiện lời bài hát đồng bộ theo nhịp giây (Live Lyrics)" Checked="AnyCheck_Changed" Unchecked="AnyCheck_Changed"/>
+                            <CheckBox x:Name="AnimateArtCheck" Style="{StaticResource DarkCheckBox}" Content="Ảnh bìa lắc lư &amp; nảy theo nhịp Bass khi phát nhạc" Checked="AnyCheck_Changed" Unchecked="AnyCheck_Changed"/>
+                            <CheckBox x:Name="LiveVideoCheck" Style="{StaticResource DarkCheckBox}" Content="Nền video chạy trực tiếp từ YouTube + hạt sáng chuyển động" Checked="AnyCheck_Changed" Unchecked="AnyCheck_Changed"/>
                             <CheckBox x:Name="SystemHudCheck" Style="{StaticResource DarkCheckBox}" Content="Hiện Live HUD khi cắm/rút sạc &amp; bấm phím âm lượng" Checked="AnyCheck_Changed" Unchecked="AnyCheck_Changed"/>
                         </StackPanel>
                     </Border>

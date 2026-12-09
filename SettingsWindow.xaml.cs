@@ -49,6 +49,8 @@ public partial class SettingsWindow : Window
         LockPosCheck.IsChecked = _settings.LockPosition;
         AutoHideFsCheck.IsChecked = _settings.AutoHideOnFullscreen;
         LiveLyricsCheck.IsChecked = _settings.ShowLiveLyrics;
+        AnimateArtCheck.IsChecked = _settings.AnimateAlbumArt;
+        LiveVideoCheck.IsChecked = _settings.LiveVideoBackdrop;
         SystemHudCheck.IsChecked = _settings.ShowSystemLiveHud;
         ShowIdleWpCheck.IsChecked = _settings.ShowIdleWallpaper;
         ShowWeatherCheck.IsChecked = _settings.ShowWeather;
@@ -190,6 +192,8 @@ public partial class SettingsWindow : Window
         _settings.LockPosition = LockPosCheck.IsChecked == true;
         _settings.AutoHideOnFullscreen = AutoHideFsCheck.IsChecked == true;
         _settings.ShowLiveLyrics = LiveLyricsCheck.IsChecked == true;
+        _settings.AnimateAlbumArt = AnimateArtCheck.IsChecked == true;
+        _settings.LiveVideoBackdrop = LiveVideoCheck.IsChecked == true;
         _settings.ShowSystemLiveHud = SystemHudCheck.IsChecked == true;
         _settings.ShowIdleWallpaper = ShowIdleWpCheck.IsChecked == true;
         _settings.ShowWeather = ShowWeatherCheck.IsChecked == true;
@@ -307,6 +311,8 @@ public partial class SettingsWindow : Window
         _settings.BorderStyle = fresh.BorderStyle;
         _settings.BassGlowBorder = fresh.BassGlowBorder;
         _settings.ShowLiveLyrics = fresh.ShowLiveLyrics;
+        _settings.AnimateAlbumArt = fresh.AnimateAlbumArt;
+        _settings.LiveVideoBackdrop = fresh.LiveVideoBackdrop;
         _settings.ShowSystemLiveHud = fresh.ShowSystemLiveHud;
         _settings.ShowWeather = fresh.ShowWeather;
         _settings.ShowIdleWallpaper = fresh.ShowIdleWallpaper;

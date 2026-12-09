@@ -34,6 +34,7 @@ public partial class MainWindow : Window
     private readonly LyricsService _lyricsService = new();
     private readonly WeatherService _weatherService = new();
     private readonly ClipboardHistoryService _clipboardService = new();
+    private readonly LiveVideoBackdropService _liveVideoService = new();
 
     private readonly DispatcherTimer _animTimer;
     private readonly DispatcherTimer _collapseDelayTimer;
@@ -71,7 +72,25 @@ public partial class MainWindow : Window
     private double _smoothedPeak;
     private double _rainbowPhase;
     private double _auroraAngle;
+    private double _motionPhase;
+    private double _artAngleCurrent;
+    private double _artScaleCurrent = 1.0;
+    private double _artBobCurrent;
+    private DateTime _lastLiveCaptureUtc = DateTime.MinValue;
     private Color _artworkAccent = Color.FromRgb(96, 165, 250);
+
+    // Lightweight floating MV bokeh particles
+    private sealed class BokehParticle
+    {
+        public required System.Windows.Shapes.Ellipse Shape { get; init; }
+        public double X { get; set; }
+        public double Y { get; set; }
+        public double Vx { get; set; }
+        public double Vy { get; set; }
+        public double Phase { get; set; }
+        public double BaseOpacity { get; set; }
+    }
+    private readonly List<BokehParticle> _particles = new();
     private double _lastClipW = -1;
     private double _lastClipH = -1;
 
@@ -158,6 +177,7 @@ public partial class MainWindow : Window
             UpdateVolumeDisplay(triggerHud: false);
             RebuildShelfUi();
             RebuildClipboardUi();
+            InitBokehParticles();
             UpdatePomodoroUi();
             SelectTab(0, animate: false);
             UpdateRoundedClip(force: true);
@@ -226,6 +246,14 @@ public partial class MainWindow : Window
         // Blur & Scrim
         BackdropBlurEffect.Radius = Math.Clamp(_settings.BackdropBlurRadius, 0, 36);
         BackdropVideoBlurEffect.Radius = Math.Clamp(_settings.BackdropBlurRadius * 0.45, 0, 18);
+        LiveVideoBlurEffect.Radius = Math.Clamp(_settings.BackdropBlurRadius * 0.35, 0, 14);
+
+        if (!_settings.LiveVideoBackdrop)
+        {
+            _liveVideoService.Reset();
+            LiveVideoBackdropImage.Visibility = Visibility.Collapsed;
+            LiveVideoBackdropImage.Source = null;
+        }
 
         double dark = Math.Clamp(_settings.BackdropDarkness, 0.16, 0.94);
         ScrimStopTop.Color = Color.FromArgb((byte)Math.Clamp(dark * 0.70 * 255, 0, 255), 9, 10, 14);
@@ -676,12 +704,187 @@ public partial class MainWindow : Window
         }
 
         UpdateReactiveBorder(isPlayingAudio);
+        UpdateAlbumArtAndBackdropMotion(isPlayingAudio);
+        TryPumpLiveVideoBackdrop(isPlayingAudio);
 
         if (_currentState == IslandVisualState.Expanded && _activeTab == 0 && HasActiveAudioOrMedia())
         {
             UpdateProgressBar();
             if (_settings.ShowLiveLyrics && _currentLyrics != null)
                 UpdateLiveLyricDisplay();
+        }
+    }
+
+    private void InitBokehParticles()
+    {
+        _particles.Clear();
+        ParticleCanvas.Children.Clear();
+        var rng = new Random(42);
+        for (int i = 0; i < 12; i++)
+        {
+            double sz = rng.NextDouble() * 4.5 + 2.5;
+            double baseOp = rng.NextDouble() * 0.32 + 0.14;
+            var el = new System.Windows.Shapes.Ellipse
+            {
+                Width = sz,
+                Height = sz,
+                Fill = System.Windows.Media.Brushes.White,
+                Opacity = baseOp
+            };
+            double x = rng.NextDouble() * 440;
+            double y = rng.NextDouble() * 210;
+            Canvas.SetLeft(el, x);
+            Canvas.SetTop(el, y);
+            ParticleCanvas.Children.Add(el);
+
+            _particles.Add(new BokehParticle
+            {
+                Shape = el,
+                X = x,
+                Y = y,
+                Vx = (rng.NextDouble() - 0.5) * 0.55,
+                Vy = -(rng.NextDouble() * 0.55 + 0.22),
+                Phase = rng.NextDouble() * Math.PI * 2,
+                BaseOpacity = baseOp
+            });
+        }
+    }
+
+    /// <summary>
+    /// Animates swaying & bass-bouncing album art thumbnails, kinetic backdrop drift,
+    /// and dreamy MV-style floating bokeh particles synced to real FFT energy.
+    /// </summary>
+    private void UpdateAlbumArtAndBackdropMotion(bool isPlayingAudio)
+    {
+        double punch = isPlayingAudio ? _spectrumService.SubBassPunch : 0.0;
+        double energy = isPlayingAudio ? Math.Clamp(_smoothedPeak, 0.0, 1.0) : 0.0;
+
+        // 1. Swaying + Bass-Bouncing Album Art (Expanded 56x56 & Compact 22x22)
+        if (_settings.AnimateAlbumArt && isPlayingAudio && HasActiveAudioOrMedia())
+        {
+            _motionPhase += 0.072 + energy * 0.048;
+
+            double targetAngle = Math.Sin(_motionPhase) * (4.6 + energy * 2.4)
+                                 + Math.Cos(_motionPhase * 2.1) * punch * 2.8;
+            double targetScale = 1.0 + punch * 0.105 + energy * 0.022;
+            double targetBob = Math.Sin(_motionPhase * 2.0) * (1.6 + punch * 1.4);
+
+            _artAngleCurrent = _artAngleCurrent * 0.72 + targetAngle * 0.28;
+            _artScaleCurrent = _artScaleCurrent * 0.58 + targetScale * 0.42;
+            _artBobCurrent = _artBobCurrent * 0.72 + targetBob * 0.28;
+        }
+        else
+        {
+            // Gently settle back upright when paused/idle
+            _artAngleCurrent *= 0.82;
+            _artScaleCurrent = _artScaleCurrent * 0.82 + 0.18;
+            _artBobCurrent *= 0.82;
+        }
+
+        ExpandedArtRotate.Angle = _artAngleCurrent;
+        ExpandedArtScale.ScaleX = _artScaleCurrent;
+        ExpandedArtScale.ScaleY = _artScaleCurrent;
+        ExpandedArtTranslate.Y = _artBobCurrent;
+
+        CompactArtRotate.Angle = _artAngleCurrent * 0.85;
+        CompactArtScale.ScaleX = 1.0 + (_artScaleCurrent - 1.0) * 0.85;
+        CompactArtScale.ScaleY = 1.0 + (_artScaleCurrent - 1.0) * 0.85;
+        CompactArtTranslate.Y = _artBobCurrent * 0.45;
+
+        // 2. Kinetic Ken Burns drift + subtle Bass zoom on static artwork backdrop (Spotify / background tabs)
+        bool showStaticArtMotion = _settings.LiveVideoBackdrop
+                                   && isPlayingAudio
+                                   && BackdropArtImage.Visibility == Visibility.Visible
+                                   && LiveVideoBackdropImage.Visibility != Visibility.Visible;
+        if (showStaticArtMotion)
+        {
+            double bgScale = 1.12 + 0.045 * Math.Sin(_motionPhase * 0.35) + punch * 0.055;
+            BackdropArtScale.ScaleX = bgScale;
+            BackdropArtScale.ScaleY = bgScale;
+            BackdropArtTranslate.X = Math.Sin(_motionPhase * 0.28) * 14.0;
+            BackdropArtTranslate.Y = Math.Cos(_motionPhase * 0.22) * 8.0;
+        }
+        else
+        {
+            BackdropArtScale.ScaleX = 1.06;
+            BackdropArtScale.ScaleY = 1.06;
+            BackdropArtTranslate.X = 0;
+            BackdropArtTranslate.Y = 0;
+        }
+
+        // 3. Floating glowing MV bokeh particles
+        bool showParticles = _settings.LiveVideoBackdrop && isPlayingAudio && HasActiveAudioOrMedia()
+                             && _currentState == IslandVisualState.Expanded && _activeTab == 0;
+        double targetPartOp = showParticles ? 0.90 : 0.0;
+        ParticleCanvas.Opacity = ParticleCanvas.Opacity * 0.85 + targetPartOp * 0.15;
+
+        if (ParticleCanvas.Opacity > 0.03)
+        {
+            double w = Math.Max(200, IslandContentGrid.ActualWidth);
+            double h = Math.Max(100, IslandContentGrid.ActualHeight);
+            double speedBoost = 1.0 + punch * 2.2;
+            foreach (var pt in _particles)
+            {
+                pt.X += (pt.Vx + Math.Sin(_motionPhase * 0.6 + pt.Phase) * 0.25) * speedBoost;
+                pt.Y += pt.Vy * speedBoost;
+                if (pt.Y < -8) { pt.Y = h + 6; pt.X = (pt.X + 73) % w; }
+                if (pt.X < -8) pt.X = w + 6;
+                if (pt.X > w + 8) pt.X = -6;
+
+                Canvas.SetLeft(pt.Shape, pt.X);
+                Canvas.SetTop(pt.Shape, pt.Y);
+                pt.Shape.Opacity = Math.Clamp(pt.BaseOpacity * (0.65 + 0.45 * Math.Sin(_motionPhase + pt.Phase) + punch * 0.5), 0.05, 0.85);
+            }
+        }
+    }
+
+    private void TryPumpLiveVideoBackdrop(bool isPlayingAudio)
+    {
+        bool wantLiveVideo = _settings.LiveVideoBackdrop
+                             && isPlayingAudio
+                             && Visibility == Visibility.Visible
+                             && _latestSmtc.HasSession
+                             && _latestSmtc.IsPlaying
+                             && _currentState is IslandVisualState.Expanded or IslandVisualState.CompactAudio;
+
+        if (!wantLiveVideo)
+        {
+            if (LiveVideoBackdropImage.Visibility == Visibility.Visible)
+            {
+                LiveVideoBackdropImage.Visibility = Visibility.Collapsed;
+                RefreshBackdropSourceAndOpacity();
+            }
+            return;
+        }
+
+        // Capture ~16fps (every 62ms) off the UI thread so video moves smoothly with minimal CPU
+        if ((DateTime.UtcNow - _lastLiveCaptureUtc).TotalMilliseconds < 62) return;
+        _lastLiveCaptureUtc = DateTime.UtcNow;
+
+        string app = _latestSmtc.SourceApp;
+        string title = _latestSmtc.Title;
+
+        _ = CaptureLiveVideoFrameAsync(app, title);
+    }
+
+    private async Task CaptureLiveVideoFrameAsync(string app, string title)
+    {
+        bool ok = await _liveVideoService.TryCaptureFrameAsync(app, title, _windowHandle);
+        if (ok && _liveVideoService.FrameBitmap != null && _settings.LiveVideoBackdrop && HasActiveAudioOrMedia())
+        {
+            if (!ReferenceEquals(LiveVideoBackdropImage.Source, _liveVideoService.FrameBitmap))
+                LiveVideoBackdropImage.Source = _liveVideoService.FrameBitmap;
+
+            if (LiveVideoBackdropImage.Visibility != Visibility.Visible)
+            {
+                LiveVideoBackdropImage.Visibility = Visibility.Visible;
+                RefreshBackdropSourceAndOpacity();
+            }
+        }
+        else if (LiveVideoBackdropImage.Visibility == Visibility.Visible)
+        {
+            LiveVideoBackdropImage.Visibility = Visibility.Collapsed;
+            RefreshBackdropSourceAndOpacity();
         }
     }
 
@@ -954,7 +1157,8 @@ public partial class MainWindow : Window
             BackdropArtImage.Source = null;
         }
 
-        bool hasBackdrop = hasMediaArt || useIdleVideo || useIdleImage;
+        bool hasLiveVideo = _settings.LiveVideoBackdrop && LiveVideoBackdropImage.Visibility == Visibility.Visible && LiveVideoBackdropImage.Source != null;
+        bool hasBackdrop = hasLiveVideo || hasMediaArt || useIdleVideo || useIdleImage;
         double maxOp = Math.Clamp(_settings.BackdropOpacity, 0.0, 1.0);
         double targetOp = !hasBackdrop ? 0.0 : _currentState switch
         {
@@ -2004,6 +2208,7 @@ public partial class MainWindow : Window
         _slowTimer.Stop();
         StopBackdropVideo();
         _clipboardService.Dispose();
+        _liveVideoService.Dispose();
         _mediaService.Dispose();
         _spectrumService.Dispose();
         _audioService.Dispose();

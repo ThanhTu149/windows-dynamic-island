@@ -46,14 +46,32 @@
 
                 <!-- Full-Bleed Blurred Video / Album-Art / Animated Furina MP4 Backdrop -->
                 <Grid x:Name="ArtworkBackdropLayer" Opacity="0" IsHitTestVisible="False">
-                    <!-- Static Image Layer (cached with BitmapCache -> zero re-blur overhead) -->
+                    <!-- Static Image Layer with Kinetic Drift + Bass Zoom -->
                     <Image x:Name="BackdropArtImage"
                            Stretch="UniformToFill"
                            RenderOptions.BitmapScalingMode="HighQuality"
+                           RenderTransformOrigin="0.5,0.5"
                            CacheMode="BitmapCache"
-                           Margin="-20">
+                           Margin="-26">
+                        <Image.RenderTransform>
+                            <TransformGroup>
+                                <ScaleTransform x:Name="BackdropArtScale" ScaleX="1.08" ScaleY="1.08"/>
+                                <TranslateTransform x:Name="BackdropArtTranslate" X="0" Y="0"/>
+                            </TransformGroup>
+                        </Image.RenderTransform>
                         <Image.Effect>
                             <BlurEffect x:Name="BackdropBlurEffect" Radius="16" KernelType="Gaussian"/>
+                        </Image.Effect>
+                    </Image>
+
+                    <!-- LIVE Real-Time Video Capture Layer from YouTube / Browser / VLC Window -->
+                    <Image x:Name="LiveVideoBackdropImage"
+                           Stretch="UniformToFill"
+                           RenderOptions.BitmapScalingMode="Linear"
+                           Visibility="Collapsed"
+                           Margin="-16">
+                        <Image.Effect>
+                            <BlurEffect x:Name="LiveVideoBlurEffect" Radius="6" KernelType="Gaussian"/>
                         </Image.Effect>
                     </Image>
 
@@ -81,6 +99,9 @@
                             </LinearGradientBrush>
                         </Border.Background>
                     </Border>
+
+                    <!-- Floating luminous MV-style bokeh particles when music is playing -->
+                    <Canvas x:Name="ParticleCanvas" IsHitTestVisible="False" Opacity="0"/>
                 </Grid>
 
                 <!-- Ambient Accent Glow -->
@@ -143,7 +164,15 @@
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
 
-                    <Border Grid.Column="0" Width="22" Height="22" CornerRadius="6" VerticalAlignment="Center">
+                    <Border x:Name="CompactArtContainer" Grid.Column="0" Width="22" Height="22" CornerRadius="6"
+                            VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
+                        <Border.RenderTransform>
+                            <TransformGroup>
+                                <ScaleTransform x:Name="CompactArtScale" ScaleX="1" ScaleY="1"/>
+                                <RotateTransform x:Name="CompactArtRotate" Angle="0"/>
+                                <TranslateTransform x:Name="CompactArtTranslate" X="0" Y="0"/>
+                            </TransformGroup>
+                        </Border.RenderTransform>
                         <Grid>
                             <Grid.Clip>
                                 <RectangleGeometry Rect="0,0,22,22" RadiusX="6" RadiusY="6"/>
@@ -274,8 +303,16 @@
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
 
-                            <Border Grid.Column="0" Width="56" Height="56" CornerRadius="14" VerticalAlignment="Center"
-                                    BorderBrush="#33FFFFFF" BorderThickness="1">
+                            <Border x:Name="ExpandedArtContainer" Grid.Column="0" Width="56" Height="56" CornerRadius="14"
+                                    VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5"
+                                    BorderBrush="#38FFFFFF" BorderThickness="1">
+                                <Border.RenderTransform>
+                                    <TransformGroup>
+                                        <ScaleTransform x:Name="ExpandedArtScale" ScaleX="1" ScaleY="1"/>
+                                        <RotateTransform x:Name="ExpandedArtRotate" Angle="0"/>
+                                        <TranslateTransform x:Name="ExpandedArtTranslate" X="0" Y="0"/>
+                                    </TransformGroup>
+                                </Border.RenderTransform>
                                 <Grid>
                                     <Grid.Clip>
                                         <RectangleGeometry Rect="0,0,54,54" RadiusX="13" RadiusY="13"/>
