@@ -43,6 +43,7 @@ public partial class SettingsWindow : Window
         OpacitySlider.Value = Math.Clamp(_settings.BackdropOpacity * 100.0, 0, 100);
         DarknessSlider.Value = Math.Clamp(_settings.BackdropDarkness * 100.0, 20, 90);
         SensSlider.Value = Math.Clamp(_settings.VisualizerSensitivity * 100.0, 50, 200);
+        LyricsOffsetSlider.Value = Math.Clamp(Math.Round(_settings.LyricsOffsetSeconds * 10.0), -40, 40);
         PomoFocusSlider.Value = Math.Clamp(_settings.PomodoroFocusMinutes, 5, 90);
         PomoBreakSlider.Value = Math.Clamp(_settings.PomodoroBreakMinutes, 1, 30);
 
@@ -72,6 +73,8 @@ public partial class SettingsWindow : Window
         OpacityValText.Text = $"{(int)OpacitySlider.Value}%";
         DarknessValText.Text = $"{(int)DarknessSlider.Value}%";
         SensValText.Text = $"{SensSlider.Value / 100.0:F2}x";
+        double offSec = LyricsOffsetSlider.Value / 10.0;
+        LyricsOffsetValText.Text = offSec > 0 ? $"+{offSec:F1}s" : $"{offSec:F1}s";
         PomoFocusValText.Text = $"{(int)PomoFocusSlider.Value} phút";
         PomoBreakValText.Text = $"{(int)PomoBreakSlider.Value} phút";
     }
@@ -179,6 +182,7 @@ public partial class SettingsWindow : Window
         _settings.BackdropOpacity = OpacitySlider.Value / 100.0;
         _settings.BackdropDarkness = DarknessSlider.Value / 100.0;
         _settings.VisualizerSensitivity = SensSlider.Value / 100.0;
+        _settings.LyricsOffsetSeconds = Math.Round(LyricsOffsetSlider.Value) / 10.0;
         _settings.PomodoroFocusMinutes = (int)PomoFocusSlider.Value;
         _settings.PomodoroBreakMinutes = (int)PomoBreakSlider.Value;
 
@@ -311,6 +315,7 @@ public partial class SettingsWindow : Window
         _settings.BorderStyle = fresh.BorderStyle;
         _settings.BassGlowBorder = fresh.BassGlowBorder;
         _settings.ShowLiveLyrics = fresh.ShowLiveLyrics;
+        _settings.LyricsOffsetSeconds = fresh.LyricsOffsetSeconds;
         _settings.AnimateAlbumArt = fresh.AnimateAlbumArt;
         _settings.LiveVideoBackdrop = fresh.LiveVideoBackdrop;
         _settings.ShowSystemLiveHud = fresh.ShowSystemLiveHud;

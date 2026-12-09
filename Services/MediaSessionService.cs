@@ -23,6 +23,7 @@ public sealed class MediaSnapshot
     public Color AccentColor { get; init; } = Color.FromRgb(120, 190, 255);
     public TimeSpan Position { get; init; }
     public TimeSpan Duration { get; init; }
+    public double PlaybackRate { get; init; } = 1.0;
     public DateTimeOffset TimelineUpdatedAt { get; init; }
     public bool CanSeek { get; init; }
     public bool CanPrevious { get; init; }
@@ -33,12 +34,13 @@ public sealed class MediaSnapshot
     {
         if (Duration <= TimeSpan.Zero) return TimeSpan.Zero;
         var pos = Position;
-        if (IsPlaying && TimelineUpdatedAt != default)
+        if (IsPlaying && TimelineUpdatedAt.Year >= 2000)
         {
             var elapsed = DateTimeOffset.UtcNow - TimelineUpdatedAt;
             if (elapsed > TimeSpan.Zero && elapsed < TimeSpan.FromHours(12))
             {
-                pos += elapsed;
+                double rate = Math.Clamp(PlaybackRate <= 0 ? 1.0 : PlaybackRate, 0.25, 4.0);
+                pos += TimeSpan.FromTicks((long)(elapsed.Ticks * rate));
             }
         }
         if (pos < TimeSpan.Zero) return TimeSpan.Zero;
@@ -56,6 +58,7 @@ public sealed class MediaSessionService : IDisposable
     private BitmapImage? _cachedThumbnail;
     private Color _cachedAccent = Color.FromRgb(120, 190, 255);
     private readonly SemaphoreSlim _refreshLock = new(1, 1);
+    private volatile bool _refreshPending;
     private bool _disposed;
 
     public event Action<MediaSnapshot>? SnapshotUpdated;
@@ -231,8 +234,33 @@ public sealed class MediaSessionService : IDisposable
     public async Task RefreshAsync()
     {
         if (_disposed || _manager == null) return;
-        if (!await _refreshLock.WaitAsync(0)) return;
+        if (!await _refreshLock.WaitAsync(0))
+        {
+            // Never silently drop TimelinePropertiesChanged / MediaPropertiesChanged bursts!
+            _refreshPending = true;
+            return;
+        }
 
+        try
+        {
+            do
+            {
+                _refreshPending = false;
+                await RefreshOnceCoreAsync();
+                if (_refreshPending && !_disposed)
+                    await Task.Delay(35);
+            }
+            while (_refreshPending && !_disposed);
+        }
+        finally
+        {
+            _refreshLock.Release();
+        }
+    }
+
+    private async Task RefreshOnceCoreAsync()
+    {
+        if (_disposed || _manager == null) return;
         try
         {
             var (session, index, total) = PickActiveSession();
@@ -249,6 +277,7 @@ public sealed class MediaSessionService : IDisposable
             var playback = session.GetPlaybackInfo();
             var timeline = session.GetTimelineProperties();
             bool isPlaying = playback?.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
+            double rate = Math.Clamp(playback?.PlaybackRate ?? 1.0, 0.25, 4.0);
 
             string appId = session.SourceAppUserModelId ?? "";
             string friendlyApp = FormatFriendlyAppName(appId);
@@ -273,9 +302,14 @@ public sealed class MediaSessionService : IDisposable
 
             var (thumb, accent) = await LoadOrReuseThumbnailAsync(props?.Thumbnail);
 
-            var duration = timeline?.EndTime > TimeSpan.Zero ? timeline.EndTime : TimeSpan.Zero;
-            var position = timeline?.Position ?? TimeSpan.Zero;
+            var start = timeline?.StartTime ?? TimeSpan.Zero;
+            var end = timeline?.EndTime ?? TimeSpan.Zero;
+            var duration = end > start ? end - start : (end > TimeSpan.Zero ? end : TimeSpan.Zero);
+            var rawPos = timeline?.Position ?? TimeSpan.Zero;
+            var position = rawPos >= start ? rawPos - start : rawPos;
             var updatedAt = timeline?.LastUpdatedTime ?? DateTimeOffset.UtcNow;
+            if (updatedAt.Year < 2000) updatedAt = DateTimeOffset.UtcNow;
+
             var controls = playback?.Controls;
 
             CurrentSnapshot = new MediaSnapshot
@@ -292,6 +326,7 @@ public sealed class MediaSessionService : IDisposable
                 AccentColor = accent,
                 Position = position,
                 Duration = duration,
+                PlaybackRate = rate,
                 TimelineUpdatedAt = updatedAt,
                 CanSeek = controls?.IsPlaybackPositionEnabled ?? false,
                 CanPrevious = controls?.IsPreviousEnabled ?? true,
@@ -306,10 +341,6 @@ public sealed class MediaSessionService : IDisposable
         catch (Exception ex)
         {
             Debug.WriteLine($"[SMTC] Refresh error: {ex.Message}");
-        }
-        finally
-        {
-            _refreshLock.Release();
         }
     }
 

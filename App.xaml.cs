@@ -30,6 +30,16 @@ public partial class App : System.Windows.Application
     {
         base.OnStartup(e);
 
+        DispatcherUnhandledException += (_, args) =>
+        {
+            System.Diagnostics.Debug.WriteLine($"[UnhandledUI] {args.Exception}");
+            args.Handled = true;
+        };
+        AppDomain.CurrentDomain.UnhandledException += (_, args) =>
+        {
+            System.Diagnostics.Debug.WriteLine($"[UnhandledDomain] {args.ExceptionObject}");
+        };
+
         _singleInstanceMutex = new Mutex(true, MutexName, out bool createdNew);
         if (!createdNew)
         {
@@ -108,7 +118,7 @@ public partial class App : System.Windows.Application
         _trayIcon = new Forms.NotifyIcon
         {
             Icon = CreatePillTrayIcon(),
-            Text = "Dynamic Island v3.0 for Windows",
+            Text = "Dynamic Island v3.2 for Windows",
             Visible = true,
             ContextMenuStrip = menu
         };

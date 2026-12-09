@@ -7,6 +7,7 @@ namespace WindowsDynamicIsland.Services;
 public static class NativeWindowHelper
 {
     private const int GWL_EXSTYLE = -20;
+    private const int WS_EX_TRANSPARENT = 0x00000020;
     private const int WS_EX_TOOLWINDOW = 0x00000080;
     private const int WS_EX_NOACTIVATE = 0x08000000;
     private static readonly IntPtr HWND_TOPMOST = new(-1);
@@ -62,6 +63,16 @@ public static class NativeWindowHelper
 
         int exStyle = GetWindowLong(handle, GWL_EXSTYLE);
         exStyle |= WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE;
+        SetWindowLong(handle, GWL_EXSTYLE, exStyle);
+    }
+
+    public static void ConfigureHiddenHostStyle(Window window)
+    {
+        var handle = new WindowInteropHelper(window).Handle;
+        if (handle == IntPtr.Zero) return;
+
+        int exStyle = GetWindowLong(handle, GWL_EXSTYLE);
+        exStyle |= WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT;
         SetWindowLong(handle, GWL_EXSTYLE, exStyle);
     }
 

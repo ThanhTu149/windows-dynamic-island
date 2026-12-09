@@ -134,7 +134,7 @@
                 <Grid>
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <Ellipse Width="10" Height="10" Fill="#FF60A5FA" Margin="0,0,9,0"/>
-                        <TextBlock Text="Cài đặt Dynamic Island v3.0" Foreground="#FFFFFFFF"
+                        <TextBlock Text="Cài đặt Dynamic Island v3.2" Foreground="#FFFFFFFF"
                                    FontSize="14" FontWeight="Bold"/>
                     </StackPanel>
                     <Button Style="{StaticResource IslandIconButton}" Width="28" Height="28"
@@ -255,9 +255,17 @@
                                 </StackPanel>
                             </Grid>
 
-                            <CheckBox x:Name="LiveLyricsCheck" Style="{StaticResource DarkCheckBox}" Content="Hiện lời bài hát đồng bộ theo nhịp giây (Live Lyrics)" Checked="AnyCheck_Changed" Unchecked="AnyCheck_Changed"/>
+                            <CheckBox x:Name="LiveLyricsCheck" Style="{StaticResource DarkCheckBox}" Content="Hiện lời bài hát đồng bộ chuẩn thời lượng (Live Lyrics)" Checked="AnyCheck_Changed" Unchecked="AnyCheck_Changed"/>
+
+                            <!-- Lyric Sync Offset -->
+                            <Grid Margin="0,4,0,2">
+                                <TextBlock Style="{StaticResource SettingLabel}" Text="Tinh chỉnh độ lệch lời hát (Lyric Sync)"/>
+                                <TextBlock x:Name="LyricsOffsetValText" Style="{StaticResource ValueText}" Text="0.0s"/>
+                            </Grid>
+                            <Slider x:Name="LyricsOffsetSlider" Minimum="-40" Maximum="40" TickFrequency="2" IsSnapToTickEnabled="True" Value="0" ValueChanged="AnySlider_ValueChanged" Margin="0,0,0,6"/>
+
                             <CheckBox x:Name="AnimateArtCheck" Style="{StaticResource DarkCheckBox}" Content="Ảnh bìa lắc lư &amp; nảy theo nhịp Bass khi phát nhạc" Checked="AnyCheck_Changed" Unchecked="AnyCheck_Changed"/>
-                            <CheckBox x:Name="LiveVideoCheck" Style="{StaticResource DarkCheckBox}" Content="Nền video chạy trực tiếp từ YouTube + hạt sáng chuyển động" Checked="AnyCheck_Changed" Unchecked="AnyCheck_Changed"/>
+                            <CheckBox x:Name="LiveVideoCheck" Style="{StaticResource DarkCheckBox}" Content="Nền video YouTube trực tiếp (sạch 100%, không dính khung web) + hạt sáng" Checked="AnyCheck_Changed" Unchecked="AnyCheck_Changed"/>
                             <CheckBox x:Name="SystemHudCheck" Style="{StaticResource DarkCheckBox}" Content="Hiện Live HUD khi cắm/rút sạc &amp; bấm phím âm lượng" Checked="AnyCheck_Changed" Unchecked="AnyCheck_Changed"/>
                         </StackPanel>
                     </Border>

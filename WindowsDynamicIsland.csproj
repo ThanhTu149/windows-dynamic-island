@@ -9,15 +9,16 @@
     <UseWindowsForms>true</UseWindowsForms>
     <AssemblyName>DynamicIsland</AssemblyName>
     <RootNamespace>WindowsDynamicIsland</RootNamespace>
-    <Version>3.1.0</Version>
+    <Version>3.2.0</Version>
     <Product>Windows Dynamic Island</Product>
     <Authors>ThanhTu149</Authors>
-    <Description>Lightweight macOS-inspired Dynamic Island for Windows 10/11 with SMTC media controls and real-time 5-band FFT visualizer.</Description>
+    <Description>Lightweight macOS-inspired Dynamic Island for Windows 10/11 with SMTC media controls, pure YouTube video backdrop, synced lyrics, and real-time FFT visualizer.</Description>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3124.44" />
     <PackageReference Include="NAudio.Wasapi" Version="2.2.1" />
     <Resource Include="Assets\Fonts\*.ttf" />
   </ItemGroup>

@@ -27,6 +27,17 @@ public partial class MainWindow : Window
         Expanded
     }
 
+    private static readonly SolidColorBrush LyricActiveBrush = CreateFrozenBrush(Color.FromArgb(242, 186, 230, 253));
+    private static readonly SolidColorBrush LyricDimBrush = CreateFrozenBrush(Color.FromArgb(140, 186, 230, 253));
+    private static readonly SolidColorBrush LyricToastBrush = CreateFrozenBrush(Color.FromRgb(110, 231, 183));
+
+    private static SolidColorBrush CreateFrozenBrush(Color c)
+    {
+        var b = new SolidColorBrush(c);
+        b.Freeze();
+        return b;
+    }
+
     private readonly MediaSessionService _mediaService = new();
     private readonly CoreAudioService _audioService = new();
     private readonly AudioSpectrumService _spectrumService = new();
@@ -34,13 +45,14 @@ public partial class MainWindow : Window
     private readonly LyricsService _lyricsService = new();
     private readonly WeatherService _weatherService = new();
     private readonly ClipboardHistoryService _clipboardService = new();
-    private readonly LiveVideoBackdropService _liveVideoService = new();
+    private readonly YouTubeVideoBackdropService _youtubeBackdrop = new();
 
     private readonly DispatcherTimer _animTimer;
     private readonly DispatcherTimer _collapseDelayTimer;
     private readonly DispatcherTimer _volumeHudTimer;
     private readonly DispatcherTimer _systemHudTimer;
     private readonly DispatcherTimer _noteSaveTimer;
+    private readonly DispatcherTimer _trackLookupTimer;
     private readonly DispatcherTimer _slowTimer;
 
     private AppSettings _settings;
@@ -55,6 +67,11 @@ public partial class MainWindow : Window
     private string _lastLyricsTrackKey = "";
     private LyricsResult? _currentLyrics;
     private string _lastDisplayedLyric = "";
+    private readonly Dictionary<string, double> _perTrackLyricOffsets = new(StringComparer.OrdinalIgnoreCase);
+    private DateTime _lyricSyncToastUntilUtc = DateTime.MinValue;
+    private string _lyricSyncToastText = "";
+    private bool _isYouTubeVideoVisible;
+    private DateTime _lastYouTubeSyncUtc = DateTime.MinValue;
 
     // Visual & interaction state
     private IslandVisualState _currentState = IslandVisualState.IdlePill;
@@ -76,7 +93,6 @@ public partial class MainWindow : Window
     private double _artAngleCurrent;
     private double _artScaleCurrent = 1.0;
     private double _artBobCurrent;
-    private DateTime _lastLiveCaptureUtc = DateTime.MinValue;
     private Color _artworkAccent = Color.FromRgb(96, 165, 250);
 
     // Lightweight floating MV bokeh particles
@@ -184,6 +200,8 @@ public partial class MainWindow : Window
 
             _clipboardService.HistoryChanged += () => Dispatcher.BeginInvoke(RebuildClipboardUi);
             _mediaService.SnapshotUpdated += OnSmtcSnapshotUpdated;
+            _youtubeBackdrop.FrameReady += OnYouTubeBackdropFrameReady;
+            _youtubeBackdrop.VideoReadyStateChanged += OnYouTubeVideoReadyChanged;
             SystemEvents.PowerModeChanged += OnPowerModeChanged;
 
             await _mediaService.InitializeAsync();
@@ -233,6 +251,13 @@ public partial class MainWindow : Window
             NoteSavedHint.Text = "Đã lưu ✓";
         };
 
+        _trackLookupTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(280) };
+        _trackLookupTimer.Tick += (_, _) =>
+        {
+            _trackLookupTimer.Stop();
+            ExecuteTrackLookups();
+        };
+
         _slowTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         _slowTimer.Tick += OnSlowTick;
         _slowTimer.Start();
@@ -246,13 +271,16 @@ public partial class MainWindow : Window
         // Blur & Scrim
         BackdropBlurEffect.Radius = Math.Clamp(_settings.BackdropBlurRadius, 0, 36);
         BackdropVideoBlurEffect.Radius = Math.Clamp(_settings.BackdropBlurRadius * 0.45, 0, 18);
-        LiveVideoBlurEffect.Radius = Math.Clamp(_settings.BackdropBlurRadius * 0.35, 0, 14);
 
         if (!_settings.LiveVideoBackdrop)
         {
-            _liveVideoService.Reset();
-            LiveVideoBackdropImage.Visibility = Visibility.Collapsed;
+            _youtubeBackdrop.StopAndHide(unloadVideo: true);
+            SetYouTubeVideoVisible(false);
             LiveVideoBackdropImage.Source = null;
+        }
+        else if (_latestSmtc.HasSession && _latestSmtc.IsPlaying)
+        {
+            ScheduleTrackLookups();
         }
 
         double dark = Math.Clamp(_settings.BackdropDarkness, 0.16, 0.94);
@@ -284,7 +312,13 @@ public partial class MainWindow : Window
         }
         else if (_currentLyrics != null)
         {
+            _lastDisplayedLyric = "";
             UpdateLiveLyricDisplay();
+        }
+        else if (_latestSmtc.HasSession)
+        {
+            _lastLyricsTrackKey = "";
+            ScheduleTrackLookups();
         }
 
         if (!_settings.ShowWeather)
@@ -359,8 +393,12 @@ public partial class MainWindow : Window
 
     private void PlayBackdropVideo()
     {
-        if (!_idleWallpaperIsVideo || BackdropVideoPlayer.Source == null || Visibility != Visibility.Visible) return;
+        if (!_idleWallpaperIsVideo || string.IsNullOrEmpty(_loadedIdleWallpaperPath) || Visibility != Visibility.Visible) return;
         BackdropVideoPlayer.Visibility = Visibility.Visible;
+        if (BackdropVideoPlayer.Source == null)
+        {
+            try { BackdropVideoPlayer.Source = new Uri(_loadedIdleWallpaperPath, UriKind.Absolute); } catch { return; }
+        }
         if (!_isVideoPlaying)
         {
             _isVideoPlaying = true;
@@ -370,10 +408,16 @@ public partial class MainWindow : Window
 
     private void StopBackdropVideo()
     {
-        if (_isVideoPlaying)
+        if (_isVideoPlaying || BackdropVideoPlayer.Source != null)
         {
             _isVideoPlaying = false;
-            try { BackdropVideoPlayer.Pause(); } catch { }
+            try
+            {
+                BackdropVideoPlayer.Stop();
+                BackdropVideoPlayer.Close();
+                BackdropVideoPlayer.Source = null;
+            }
+            catch { }
         }
         BackdropVideoPlayer.Visibility = Visibility.Collapsed;
     }
@@ -452,6 +496,8 @@ public partial class MainWindow : Window
         if (hidden)
         {
             StopBackdropVideo();
+            _youtubeBackdrop.StopAndHide(unloadVideo: false);
+            SetYouTubeVideoVisible(false);
         }
         else
         {
@@ -474,32 +520,66 @@ public partial class MainWindow : Window
 
             UpdateMediaContent();
             EvaluateVisualState();
-            TriggerLyricsLookupIfTrackChanged();
+            ScheduleTrackLookups();
         });
     }
 
-    private void TriggerLyricsLookupIfTrackChanged()
+    private void ScheduleTrackLookups()
     {
-        if (!_settings.ShowLiveLyrics || !_latestSmtc.HasSession || string.IsNullOrWhiteSpace(_latestSmtc.Title))
+        if (!_latestSmtc.HasSession || string.IsNullOrWhiteSpace(_latestSmtc.Title))
+        {
+            _trackLookupTimer.Stop();
+            _lastLyricsTrackKey = "";
+            _currentLyrics = null;
+            LiveLyricBar.Visibility = Visibility.Collapsed;
+            _youtubeBackdrop.StopAndHide(unloadVideo: true);
+            SetYouTubeVideoVisible(false);
+            return;
+        }
+
+        // Coalesce MediaPropertiesChanged + TimelinePropertiesChanged (Chrome sends Title before Duration!)
+        _trackLookupTimer.Stop();
+        _trackLookupTimer.Start();
+    }
+
+    private void ExecuteTrackLookups()
+    {
+        if (!_latestSmtc.HasSession || string.IsNullOrWhiteSpace(_latestSmtc.Title))
+            return;
+
+        string title = _latestSmtc.Title;
+        string artist = _latestSmtc.Artist;
+        string sourceApp = _latestSmtc.SourceApp;
+        TimeSpan duration = _latestSmtc.Duration;
+        TimeSpan livePos = _latestSmtc.GetLivePosition();
+        bool isPlaying = _latestSmtc.IsPlaying;
+
+        // 1. Pure YouTube video backdrop resolution (exact duration match)
+        if (_settings.LiveVideoBackdrop && Visibility == Visibility.Visible)
+        {
+            _youtubeBackdrop.RequestTrack(title, artist, sourceApp, duration, livePos, isPlaying);
+        }
+
+        // 2. Duration-strict synced lyrics lookup
+        if (!_settings.ShowLiveLyrics)
         {
             _currentLyrics = null;
             LiveLyricBar.Visibility = Visibility.Collapsed;
             return;
         }
 
-        string trackKey = $"{_latestSmtc.Title}|{_latestSmtc.Artist}";
+        int durBucket = (int)Math.Round(duration.TotalSeconds / 3.0);
+        string trackKey = $"{title}|{artist}|{durBucket}";
         if (trackKey == _lastLyricsTrackKey) return;
+
         _lastLyricsTrackKey = trackKey;
         _currentLyrics = null;
         _lastDisplayedLyric = "";
         LiveLyricBar.Visibility = Visibility.Collapsed;
 
-        string title = _latestSmtc.Title;
-        string artist = _latestSmtc.Artist;
-
         _ = Task.Run(async () =>
         {
-            var result = await _lyricsService.FetchLyricsAsync(title, artist);
+            var result = await _lyricsService.FetchLyricsAsync(title, artist, duration);
             _ = Dispatcher.BeginInvoke(() =>
             {
                 if (trackKey != _lastLyricsTrackKey) return;
@@ -509,32 +589,80 @@ public partial class MainWindow : Window
         });
     }
 
+    private double GetEffectiveLyricOffsetSeconds()
+    {
+        double perTrack = !string.IsNullOrEmpty(_lastLyricsTrackKey)
+                          && _perTrackLyricOffsets.TryGetValue(_lastLyricsTrackKey, out double v)
+            ? v
+            : 0.0;
+        return _settings.LyricsOffsetSeconds + perTrack;
+    }
+
     private void UpdateLiveLyricDisplay()
     {
-        if (!_settings.ShowLiveLyrics || _currentLyrics == null || !_latestSmtc.HasSession)
+        if (!_settings.ShowLiveLyrics || _currentLyrics == null || !_currentLyrics.HasSynced || !_latestSmtc.HasSession)
         {
             LiveLyricBar.Visibility = Visibility.Collapsed;
             return;
         }
 
-        string line = _currentLyrics.HasSynced
-            ? _currentLyrics.GetLineAt(_latestSmtc.GetLivePosition())
-            : _currentLyrics.PlainFirstLine;
+        LiveLyricBar.Visibility = Visibility.Visible;
 
-        if (string.IsNullOrWhiteSpace(line))
+        if (DateTime.UtcNow < _lyricSyncToastUntilUtc && !string.IsNullOrEmpty(_lyricSyncToastText))
         {
-            if (LiveLyricBar.Visibility == Visibility.Visible && string.IsNullOrEmpty(_lastDisplayedLyric))
-                LiveLyricBar.Visibility = Visibility.Collapsed;
+            if (LiveLyricText.Text != _lyricSyncToastText)
+            {
+                LiveLyricText.Text = _lyricSyncToastText;
+                LiveLyricText.Foreground = LyricToastBrush;
+            }
             return;
         }
 
-        LiveLyricBar.Visibility = Visibility.Visible;
-        if (line != _lastDisplayedLyric)
+        double offsetSec = GetEffectiveLyricOffsetSeconds();
+        string line = _currentLyrics.GetLineAt(_latestSmtc.GetLivePosition(), offsetSec);
+        bool isInstrumental = string.IsNullOrWhiteSpace(line);
+        string rendered = isInstrumental ? "♪  • • •" : $"♪  {line}";
+
+        if (rendered != _lastDisplayedLyric)
         {
-            _lastDisplayedLyric = line;
-            LiveLyricText.Text = $"♪  {line}";
-            LiveLyricText.BeginAnimation(OpacityProperty, new DoubleAnimation(0.35, 1.0, TimeSpan.FromMilliseconds(180)));
+            _lastDisplayedLyric = rendered;
+            LiveLyricText.Text = rendered;
+            LiveLyricText.Foreground = isInstrumental ? LyricDimBrush : LyricActiveBrush;
+            LiveLyricText.BeginAnimation(OpacityProperty, new DoubleAnimation(0.38, 1.0, TimeSpan.FromMilliseconds(170)));
         }
+    }
+
+    private void LyricNudgeBtn_MouseDown(object sender, MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+        if (string.IsNullOrEmpty(_lastLyricsTrackKey)) return;
+        if (sender is not System.Windows.Controls.Button btn
+            || !double.TryParse(btn.Tag?.ToString(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double delta))
+            return;
+
+        double cur = _perTrackLyricOffsets.TryGetValue(_lastLyricsTrackKey, out double v) ? v : 0.0;
+        double next = Math.Clamp(Math.Round((cur + delta) * 10.0) / 10.0, -10.0, 10.0);
+        _perTrackLyricOffsets[_lastLyricsTrackKey] = next;
+
+        double total = GetEffectiveLyricOffsetSeconds();
+        string sign = total > 0 ? "+" : "";
+        _lyricSyncToastText = $"Đồng bộ lời: {sign}{total:F1}s";
+        _lyricSyncToastUntilUtc = DateTime.UtcNow.AddMilliseconds(1100);
+        _lastDisplayedLyric = "";
+        UpdateLiveLyricDisplay();
+    }
+
+    private void LiveLyricText_MouseDown(object sender, MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+        if (string.IsNullOrEmpty(_lastLyricsTrackKey)) return;
+        _perTrackLyricOffsets.Remove(_lastLyricsTrackKey);
+        double total = GetEffectiveLyricOffsetSeconds();
+        string sign = total > 0 ? "+" : "";
+        _lyricSyncToastText = $"Đã đặt lại đồng bộ: {sign}{total:F1}s";
+        _lyricSyncToastUntilUtc = DateTime.UtcNow.AddMilliseconds(1100);
+        _lastDisplayedLyric = "";
+        UpdateLiveLyricDisplay();
     }
 
     // ==================== WEATHER ====================
@@ -705,7 +833,7 @@ public partial class MainWindow : Window
 
         UpdateReactiveBorder(isPlayingAudio);
         UpdateAlbumArtAndBackdropMotion(isPlayingAudio);
-        TryPumpLiveVideoBackdrop(isPlayingAudio);
+        SyncYouTubeBackdrop(isPlayingAudio);
 
         if (_currentState == IslandVisualState.Expanded && _activeTab == 0 && HasActiveAudioOrMedia())
         {
@@ -791,11 +919,11 @@ public partial class MainWindow : Window
         CompactArtScale.ScaleY = 1.0 + (_artScaleCurrent - 1.0) * 0.85;
         CompactArtTranslate.Y = _artBobCurrent * 0.45;
 
-        // 2. Kinetic Ken Burns drift + subtle Bass zoom on static artwork backdrop (Spotify / background tabs)
+        // 2. Kinetic Ken Burns drift + subtle Bass zoom on static artwork backdrop (when YouTube video isn't showing)
         bool showStaticArtMotion = _settings.LiveVideoBackdrop
                                    && isPlayingAudio
                                    && BackdropArtImage.Visibility == Visibility.Visible
-                                   && LiveVideoBackdropImage.Visibility != Visibility.Visible;
+                                   && !_isYouTubeVideoVisible;
         if (showStaticArtMotion)
         {
             double bgScale = 1.12 + 0.045 * Math.Sin(_motionPhase * 0.35) + punch * 0.055;
@@ -838,54 +966,78 @@ public partial class MainWindow : Window
         }
     }
 
-    private void TryPumpLiveVideoBackdrop(bool isPlayingAudio)
+    private void OnYouTubeBackdropFrameReady(BitmapImage frame)
     {
-        bool wantLiveVideo = _settings.LiveVideoBackdrop
-                             && isPlayingAudio
-                             && Visibility == Visibility.Visible
-                             && _latestSmtc.HasSession
-                             && _latestSmtc.IsPlaying
-                             && _currentState is IslandVisualState.Expanded or IslandVisualState.CompactAudio;
-
-        if (!wantLiveVideo)
+        _ = Dispatcher.BeginInvoke(() =>
         {
-            if (LiveVideoBackdropImage.Visibility == Visibility.Visible)
+            if (!_settings.LiveVideoBackdrop || !HasActiveAudioOrMedia() || Visibility != Visibility.Visible)
+                return;
+
+            LiveVideoBackdropImage.Source = frame;
+            if (!_isYouTubeVideoVisible)
+                SetYouTubeVideoVisible(true);
+        }, DispatcherPriority.Render);
+    }
+
+    private void OnYouTubeVideoReadyChanged(bool ready)
+    {
+        _ = Dispatcher.BeginInvoke(() => SetYouTubeVideoVisible(ready));
+    }
+
+    private void SetYouTubeVideoVisible(bool show)
+    {
+        bool effective = show
+                         && _settings.LiveVideoBackdrop
+                         && HasActiveAudioOrMedia()
+                         && Visibility == Visibility.Visible
+                         && LiveVideoBackdropImage.Source != null;
+
+        if (effective == _isYouTubeVideoVisible) return;
+        _isYouTubeVideoVisible = effective;
+
+        if (effective)
+        {
+            LiveVideoBackdropImage.Visibility = Visibility.Visible;
+            LiveVideoBackdropImage.BeginAnimation(OpacityProperty, new DoubleAnimation(1.0, TimeSpan.FromMilliseconds(420)));
+        }
+        else
+        {
+            var fadeOut = new DoubleAnimation(0.0, TimeSpan.FromMilliseconds(220));
+            fadeOut.Completed += (_, _) =>
             {
-                LiveVideoBackdropImage.Visibility = Visibility.Collapsed;
-                RefreshBackdropSourceAndOpacity();
-            }
+                if (!_isYouTubeVideoVisible)
+                    LiveVideoBackdropImage.Visibility = Visibility.Collapsed;
+            };
+            LiveVideoBackdropImage.BeginAnimation(OpacityProperty, fadeOut);
+        }
+
+        RefreshBackdropSourceAndOpacity();
+    }
+
+    private void SyncYouTubeBackdrop(bool isPlayingAudio)
+    {
+        if ((DateTime.UtcNow - _lastYouTubeSyncUtc).TotalMilliseconds < 320) return;
+        _lastYouTubeSyncUtc = DateTime.UtcNow;
+
+        bool streamFrames = Visibility == Visibility.Visible && _currentState == IslandVisualState.Expanded;
+        bool wantVideo = _settings.LiveVideoBackdrop
+                         && Visibility == Visibility.Visible
+                         && _latestSmtc.HasSession
+                         && _latestSmtc.IsPlaying
+                         && (isPlayingAudio || _latestSmtc.IsPlaying);
+
+        if (!wantVideo)
+        {
+            _youtubeBackdrop.UpdateSync(false, TimeSpan.Zero, 1.0, streamFrames: false);
+            if (_isYouTubeVideoVisible) SetYouTubeVideoVisible(false);
             return;
         }
 
-        // Capture ~16fps (every 62ms) off the UI thread so video moves smoothly with minimal CPU
-        if ((DateTime.UtcNow - _lastLiveCaptureUtc).TotalMilliseconds < 62) return;
-        _lastLiveCaptureUtc = DateTime.UtcNow;
-
-        string app = _latestSmtc.SourceApp;
-        string title = _latestSmtc.Title;
-
-        _ = CaptureLiveVideoFrameAsync(app, title);
-    }
-
-    private async Task CaptureLiveVideoFrameAsync(string app, string title)
-    {
-        bool ok = await _liveVideoService.TryCaptureFrameAsync(app, title, _windowHandle);
-        if (ok && _liveVideoService.FrameBitmap != null && _settings.LiveVideoBackdrop && HasActiveAudioOrMedia())
-        {
-            if (!ReferenceEquals(LiveVideoBackdropImage.Source, _liveVideoService.FrameBitmap))
-                LiveVideoBackdropImage.Source = _liveVideoService.FrameBitmap;
-
-            if (LiveVideoBackdropImage.Visibility != Visibility.Visible)
-            {
-                LiveVideoBackdropImage.Visibility = Visibility.Visible;
-                RefreshBackdropSourceAndOpacity();
-            }
-        }
-        else if (LiveVideoBackdropImage.Visibility == Visibility.Visible)
-        {
-            LiveVideoBackdropImage.Visibility = Visibility.Collapsed;
-            RefreshBackdropSourceAndOpacity();
-        }
+        _youtubeBackdrop.UpdateSync(
+            isPlaying: true,
+            livePosition: _latestSmtc.GetLivePosition(),
+            playbackRate: _latestSmtc.PlaybackRate,
+            streamFrames: streamFrames);
     }
 
     private void CheckHardwareVolumeChange()
@@ -1157,7 +1309,7 @@ public partial class MainWindow : Window
             BackdropArtImage.Source = null;
         }
 
-        bool hasLiveVideo = _settings.LiveVideoBackdrop && LiveVideoBackdropImage.Visibility == Visibility.Visible && LiveVideoBackdropImage.Source != null;
+        bool hasLiveVideo = _settings.LiveVideoBackdrop && _isYouTubeVideoVisible && LiveVideoBackdropImage.Source != null;
         bool hasBackdrop = hasLiveVideo || hasMediaArt || useIdleVideo || useIdleImage;
         double maxOp = Math.Clamp(_settings.BackdropOpacity, 0.0, 1.0);
         double targetOp = !hasBackdrop ? 0.0 : _currentState switch
@@ -1372,7 +1524,8 @@ public partial class MainWindow : Window
         EvaluateVisualState();
 
         _slowTickCounter++;
-        if (_slowTickCounter % 5 == 0)
+        int smtcPollInterval = (_latestSmtc.HasSession && _latestSmtc.IsPlaying) ? 2 : 6;
+        if (_slowTickCounter % smtcPollInterval == 0)
             _ = _mediaService.RefreshAsync();
         if (_slowTickCounter % 1800 == 0)
             _ = RefreshWeatherAsync(force: false);
@@ -1958,6 +2111,7 @@ public partial class MainWindow : Window
     private void IslandShell_MouseEnter(object sender, System.Windows.Input.MouseEventArgs e)
     {
         _isHovered = true;
+        _lastYouTubeSyncUtc = DateTime.MinValue;
         SetTimerHighFreq(true);
         _collapseDelayTimer.Stop();
         _isVolumeHudVisible = false;
@@ -1979,6 +2133,7 @@ public partial class MainWindow : Window
         {
             if (FindParent<System.Windows.Controls.Button>(dep) != null) return;
             if (IsInsideElement(dep, TabNavCapsule)
+                || IsInsideElement(dep, LiveLyricBar)
                 || IsInsideElement(dep, SeekBarContainer)
                 || IsInsideElement(dep, IdleVolTrack)
                 || IsInsideElement(dep, ShelfItemsPanel)
@@ -2205,10 +2360,13 @@ public partial class MainWindow : Window
         _volumeHudTimer.Stop();
         _systemHudTimer.Stop();
         _noteSaveTimer.Stop();
+        _trackLookupTimer.Stop();
         _slowTimer.Stop();
         StopBackdropVideo();
+        _youtubeBackdrop.FrameReady -= OnYouTubeBackdropFrameReady;
+        _youtubeBackdrop.VideoReadyStateChanged -= OnYouTubeVideoReadyChanged;
         _clipboardService.Dispose();
-        _liveVideoService.Dispose();
+        _youtubeBackdrop.Dispose();
         _mediaService.Dispose();
         _spectrumService.Dispose();
         _audioService.Dispose();

@@ -64,16 +64,13 @@
                         </Image.Effect>
                     </Image>
 
-                    <!-- LIVE Real-Time Video Capture Layer from YouTube / Browser / VLC Window -->
+                    <!-- Pure YouTube Video Stream Layer (WebView2 offscreen IFrame, zero browser UI, zero WPF blur lag) -->
                     <Image x:Name="LiveVideoBackdropImage"
                            Stretch="UniformToFill"
                            RenderOptions.BitmapScalingMode="Linear"
                            Visibility="Collapsed"
-                           Margin="-16">
-                        <Image.Effect>
-                            <BlurEffect x:Name="LiveVideoBlurEffect" Radius="6" KernelType="Gaussian"/>
-                        </Image.Effect>
-                    </Image>
+                           Opacity="0"
+                           Margin="-8"/>
 
                     <!-- Animated MP4 / Video Idle Wallpaper Layer (hardware decoded, auto-paused when inactive) -->
                     <MediaElement x:Name="BackdropVideoPlayer"
@@ -354,16 +351,44 @@
                             </StackPanel>
                         </Grid>
 
-                        <!-- Row 1: Live Synced Lyrics Strip (auto-hidden if track has no lyrics) -->
+                        <!-- Row 1: Live Synced Lyrics Strip (strict duration match + inline sync nudge) -->
                         <Border x:Name="LiveLyricBar" Grid.Row="1" Visibility="Collapsed"
-                                Background="#14FFFFFF" CornerRadius="8" Padding="9,3.5" Margin="0,8,0,0">
-                            <TextBlock x:Name="LiveLyricText"
-                                       Text="♪ Đang tìm lời bài hát..."
-                                       Foreground="#F0BAE6FD"
-                                       FontSize="11"
-                                       FontWeight="Medium"
-                                       TextTrimming="CharacterEllipsis"
-                                       HorizontalAlignment="Center"/>
+                                Background="#18FFFFFF" CornerRadius="8" Padding="5,3" Margin="0,8,0,0">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+
+                                <Button x:Name="LyricNudgeBackBtn" Grid.Column="0" Style="{StaticResource IslandIconButton}"
+                                        Width="18" Height="18" Opacity="0.55" Tag="-0.5"
+                                        PreviewMouseLeftButtonDown="LyricNudgeBtn_MouseDown"
+                                        ToolTip="Lùi lời -0.5s (nếu lời hiện sớm hơn ca sĩ)">
+                                    <TextBlock Text="−" Foreground="#D8FFFFFF" FontSize="11" FontWeight="Bold" Margin="0,-1,0,0"/>
+                                </Button>
+
+                                <TextBlock x:Name="LiveLyricText"
+                                           Grid.Column="1"
+                                           Text="♪  • • •"
+                                           Foreground="#F0BAE6FD"
+                                           FontSize="11"
+                                           FontWeight="Medium"
+                                           TextTrimming="CharacterEllipsis"
+                                           HorizontalAlignment="Center"
+                                           VerticalAlignment="Center"
+                                           Margin="4,0"
+                                           Cursor="Hand"
+                                           PreviewMouseLeftButtonDown="LiveLyricText_MouseDown"
+                                           ToolTip="Click để đưa độ lệch lời bài này về 0.0s"/>
+
+                                <Button x:Name="LyricNudgeFwdBtn" Grid.Column="2" Style="{StaticResource IslandIconButton}"
+                                        Width="18" Height="18" Opacity="0.55" Tag="0.5"
+                                        PreviewMouseLeftButtonDown="LyricNudgeBtn_MouseDown"
+                                        ToolTip="Đẩy lời +0.5s (nếu lời hiện trễ hơn ca sĩ)">
+                                    <TextBlock Text="+" Foreground="#D8FFFFFF" FontSize="11" FontWeight="Bold" Margin="0,-1,0,0"/>
+                                </Button>
+                            </Grid>
                         </Border>
 
                         <!-- Row 2: Interactive Seek Bar -->

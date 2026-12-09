@@ -2,27 +2,27 @@
   <img src="docs/hero-banner.png" alt="Windows Dynamic Island v3.0 Hero Banner" width="100%" />
 </p>
 
-<h1 align="center">Windows Dynamic Island v3.0</h1>
+<h1 align="center">Windows Dynamic Island v3.2</h1>
 
 <p align="center">
-  A lightweight, deeply customizable native <strong>macOS / iOS-inspired Dynamic Island</strong> for Windows 10 &amp; Windows 11 — built with <strong>C# WPF (.NET 10)</strong>, <strong>Windows SMTC</strong>, and <strong>WASAPI Loopback FFT</strong>.
+  A lightweight, deeply customizable native <strong>macOS / iOS-inspired Dynamic Island</strong> for Windows 10 &amp; Windows 11 — built with <strong>C# WPF (.NET 10)</strong>, <strong>Windows SMTC</strong>, <strong>WebView2 YouTube Backdrop</strong>, and <strong>WASAPI Loopback FFT</strong>.
 </p>
 
 <p align="center">
-  <a href="https://github.com/ThanhTu149/windows-dynamic-island/releases/latest"><strong>Download v3.0.0 (.exe)</strong></a> ·
+  <a href="https://github.com/ThanhTu149/windows-dynamic-island/releases/latest"><strong>Download v3.2.0 (.exe)</strong></a> ·
   <a href="https://www.figma.com/design/4NAO7AMX9pm3Idjx1Yr60Q"><strong>Figma Design System</strong></a>
 </p>
 
 ---
 
-## What's New in v3.0
+## What's New in v3.2
 
-- **Live Synced Lyrics:** Automatically fetches timestamped LRC lyrics via LRCLIB (zero API key needed) and streams each line in sync with Spotify, YouTube, SoundCloud, and more.
+- **Pure YouTube Video Backdrop (Zero Browser UI):** Automatically matches the playing track's exact YouTube video (by title, artist, and duration) and streams clean, muted video directly behind the glass scrim via an offscreen Microsoft Edge WebView2 IFrame host — zero browser chrome, zero search bars, works even when Chrome is minimized or on another tab!
+- **Duration-Strict Synced Lyrics + Inline Sync Nudge (`−0.5s` / `+0.5s`):** Matches LRCLIB synced timestamps strictly within `±5s` of the actual playing track duration (distinguishing Official MV vs Studio edits, rejecting out-of-sync remix mismatches), fixes SMTC timeline bursts/playback-rate drift, clears stale lines on instrumental breaks, and lets you fine-tune sync right on the lyric pill or in Settings.
+- **Swaying Bass-Reactive Album Art & MV Bokeh:** Album cover gently tilts and pulses with real sub-bass FFT energy alongside luminous floating bokeh particles.
 - **Rotating Apple Intelligence Aurora Glow Border:** Choose between swirling multi-color **Aurora AI**, reactive **Bass Glow**, or **Minimal** border modes.
 - **Animated Video MP4 / GIF Idle Wallpapers:** Play smooth looping `.mp4` / `.gif` (or static `.png`/`.jpg`/`.webp`) wallpapers behind dark glass when idle — automatically paused when hidden or playing music to save battery.
-- **System Live Activities HUD:** Smooth pill notifications when plugging/unplugging your charger, hitting low battery (≤ 20%), or pressing hardware keyboard Volume / Mute keys.
-- **Quick Notes & Event-Driven Clipboard History (`Ghi chú` Tab):** Auto-saving notepad + instant 1-click access to your latest 12 copied items (`AddClipboardFormatListener`, 0% polling CPU).
-- **Mini Live Weather:** Displays live local temperature & sky condition right beside the clock in Idle mode.
+- **System Live Activities HUD, Quick Notes + Clipboard History & Mini Weather:** Smooth pill alerts for charger/low-battery/volume keys, event-driven 12-item clipboard history (`Ghi chú` tab), and live local weather beside the clock.
 
 ## Core Features
 
@@ -51,7 +51,7 @@
 
 ## Download (No .NET Required)
 
-1. Open [**Releases**](https://github.com/ThanhTu149/windows-dynamic-island/releases/latest) and download **`DynamicIsland-v3.0.0-win-x64.exe`**.
+1. Open [**Releases**](https://github.com/ThanhTu149/windows-dynamic-island/releases/latest) and download **`DynamicIsland-v3.2.0-win-x64.exe`**.
 2. Double-click to run directly — 100% standalone portable `.exe`, no runtime installation required.
 3. Click **`⚙`** inside the Island (or right-click the taskbar tray icon) to customize everything and enable **Start with Windows**.
 
