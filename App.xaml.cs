@@ -4,6 +4,8 @@ using System.IO;
 using System.Threading;
 using System.Windows;
 using Microsoft.Win32;
+using WindowsDynamicIsland.Models;
+using WindowsDynamicIsland.Services;
 using Forms = System.Windows.Forms;
 
 namespace WindowsDynamicIsland;
@@ -15,10 +17,13 @@ public partial class App : System.Windows.Application
     private const string StartupValueName = "WindowsDynamicIsland";
 
     private Mutex? _singleInstanceMutex;
+    private AppSettings _settings = new();
     private MainWindow? _mainWindow;
+    private SettingsWindow? _settingsWindow;
     private Forms.NotifyIcon? _trayIcon;
     private Forms.ToolStripMenuItem? _toggleVisibleItem;
     private Forms.ToolStripMenuItem? _autoHideFsItem;
+    private Forms.ToolStripMenuItem? _lockPosItem;
     private Forms.ToolStripMenuItem? _startupItem;
 
     protected override void OnStartup(StartupEventArgs e)
@@ -32,7 +37,10 @@ public partial class App : System.Windows.Application
             return;
         }
 
-        _mainWindow = new MainWindow();
+        _settings = SettingsService.Load();
+        _mainWindow = new MainWindow(_settings);
+        _mainWindow.OpenSettingsRequested += OpenSettingsWindow;
+
         SetupTrayIcon();
         _mainWindow.Show();
     }
@@ -40,6 +48,9 @@ public partial class App : System.Windows.Application
     private void SetupTrayIcon()
     {
         var menu = new Forms.ContextMenuStrip();
+
+        var settingsItem = new Forms.ToolStripMenuItem("Cài đặt giao diện & tùy biến...");
+        settingsItem.Click += (_, _) => OpenSettingsWindow();
 
         _toggleVisibleItem = new Forms.ToolStripMenuItem("Ẩn Dynamic Island");
         _toggleVisibleItem.Click += (_, _) => ToggleIslandVisibility();
@@ -50,15 +61,26 @@ public partial class App : System.Windows.Application
         var resetPosItem = new Forms.ToolStripMenuItem("Đưa về chính giữa mép trên");
         resetPosItem.Click += (_, _) => _mainWindow?.ResetToTopCenter();
 
+        _lockPosItem = new Forms.ToolStripMenuItem("Khóa vị trí")
+        {
+            CheckOnClick = true,
+            Checked = _settings.LockPosition
+        };
+        _lockPosItem.CheckedChanged += (_, _) =>
+        {
+            _settings.LockPosition = _lockPosItem.Checked;
+            _mainWindow?.ApplySettings(_settings);
+        };
+
         _autoHideFsItem = new Forms.ToolStripMenuItem("Tự ẩn khi toàn màn hình (Game/Video)")
         {
             CheckOnClick = true,
-            Checked = false
+            Checked = _settings.AutoHideOnFullscreen
         };
         _autoHideFsItem.CheckedChanged += (_, _) =>
         {
-            if (_mainWindow != null)
-                _mainWindow.AutoHideOnFullscreen = _autoHideFsItem.Checked;
+            _settings.AutoHideOnFullscreen = _autoHideFsItem.Checked;
+            _mainWindow?.ApplySettings(_settings);
         };
 
         _startupItem = new Forms.ToolStripMenuItem("Khởi động cùng Windows")
@@ -69,15 +91,15 @@ public partial class App : System.Windows.Application
         _startupItem.CheckedChanged += (_, _) => SetStartupEnabled(_startupItem.Checked);
 
         var exitItem = new Forms.ToolStripMenuItem("Thoát");
-        exitItem.Click += (_, _) =>
-        {
-            CleanupAndExit();
-        };
+        exitItem.Click += (_, _) => CleanupAndExit();
 
+        menu.Items.Add(settingsItem);
+        menu.Items.Add(new Forms.ToolStripSeparator());
         menu.Items.Add(_toggleVisibleItem);
         menu.Items.Add(switchSourceItem);
         menu.Items.Add(resetPosItem);
         menu.Items.Add(new Forms.ToolStripSeparator());
+        menu.Items.Add(_lockPosItem);
         menu.Items.Add(_autoHideFsItem);
         menu.Items.Add(_startupItem);
         menu.Items.Add(new Forms.ToolStripSeparator());
@@ -86,7 +108,7 @@ public partial class App : System.Windows.Application
         _trayIcon = new Forms.NotifyIcon
         {
             Icon = CreatePillTrayIcon(),
-            Text = "Dynamic Island for Windows",
+            Text = "Dynamic Island v2.0 for Windows",
             Visible = true,
             ContextMenuStrip = menu
         };
@@ -98,6 +120,40 @@ public partial class App : System.Windows.Application
                 ToggleIslandVisibility();
             }
         };
+    }
+
+    private void OpenSettingsWindow()
+    {
+        if (_settingsWindow != null)
+        {
+            _settingsWindow.Activate();
+            return;
+        }
+
+        _settingsWindow = new SettingsWindow(
+            _settings,
+            updated =>
+            {
+                _mainWindow?.ApplySettings(updated);
+                SyncTrayChecks();
+            },
+            () => _mainWindow?.ResetToTopCenter(),
+            IsStartupEnabled,
+            enable =>
+            {
+                SetStartupEnabled(enable);
+                if (_startupItem != null) _startupItem.Checked = enable;
+            });
+
+        _settingsWindow.Closed += (_, _) => _settingsWindow = null;
+        _settingsWindow.Show();
+        _settingsWindow.Activate();
+    }
+
+    private void SyncTrayChecks()
+    {
+        if (_lockPosItem != null) _lockPosItem.Checked = _settings.LockPosition;
+        if (_autoHideFsItem != null) _autoHideFsItem.Checked = _settings.AutoHideOnFullscreen;
     }
 
     private void ToggleIslandVisibility()
@@ -166,11 +222,10 @@ public partial class App : System.Windows.Application
             path.CloseFigure();
 
             using var fill = new SolidBrush(Color.FromArgb(255, 18, 18, 22));
-            using var border = new Pen(Color.FromArgb(220, 110, 210, 255), 1.6f);
+            using var border = new Pen(Color.FromArgb(220, 96, 165, 250), 1.6f);
             g.FillPath(fill, path);
             g.DrawPath(border, path);
 
-            // Mini equalizer dots
             using var barBrush = new SolidBrush(Color.FromArgb(255, 120, 215, 255));
             g.FillRectangle(barBrush, 11, 14, 2, 5);
             g.FillRectangle(barBrush, 15, 12, 2, 8);
@@ -182,6 +237,7 @@ public partial class App : System.Windows.Application
 
     private void CleanupAndExit()
     {
+        _settingsWindow?.Close();
         if (_trayIcon != null)
         {
             _trayIcon.Visible = false;

@@ -5,28 +5,28 @@ using NAudio.Wave;
 namespace WindowsDynamicIsland.Services;
 
 /// <summary>
-/// Real-time 5-band FFT audio spectrum analyzer using Windows WASAPI Loopback Capture.
-/// Drives equalizer bars directly from the actual frequencies (Sub-bass, Bass, Mids/Vocals,
-/// Upper-Mids/Snare, Treble/Hi-Hats) playing on the user's default audio output.
+/// Real-time 9-band FFT audio spectrum analyzer using Windows WASAPI Loopback Capture.
+/// Supports 5-bar, 7-bar symmetric mirror, and 9-bar visualizer layouts, adjustable sensitivity,
+/// and dedicated Sub-Bass punch output for reactive Bass Glow borders.
 /// </summary>
 public sealed class AudioSpectrumService : IDisposable
 {
     private const int FftSize = 1024;
-    private const int BandCount = 5;
+    private const int InternalBands = 9;
 
     private readonly object _bufferLock = new();
     private readonly float[] _ringBuffer = new float[FftSize];
     private readonly float[] _hannWindow = new float[FftSize];
     private readonly double[] _fftReal = new double[FftSize];
     private readonly double[] _fftImag = new double[FftSize];
-    private readonly double[] _smoothedBands = new double[BandCount];
-    private readonly double[] _bandSlowAvg = new double[BandCount];
-    private readonly double[] _bandOutput = new double[BandCount];
+    private readonly double[] _smoothedBands = new double[InternalBands];
+    private readonly double[] _bandSlowAvg = new double[InternalBands];
 
     private int _ringWritePos;
     private int _sampleRate = 48000;
     private DateTime _lastNonSilentUtc = DateTime.MinValue;
     private double _agcPeak = 0.08;
+    private double _smoothedSubBass;
 
     private WasapiLoopbackCapture? _capture;
     private MMDevice? _captureDevice;
@@ -35,6 +35,7 @@ public sealed class AudioSpectrumService : IDisposable
     private bool _disposed;
 
     public bool IsReceivingAudio => (DateTime.UtcNow - _lastNonSilentUtc).TotalMilliseconds < 180;
+    public double SubBassPunch => _smoothedSubBass;
 
     public AudioSpectrumService()
     {
@@ -136,7 +137,8 @@ public sealed class AudioSpectrumService : IDisposable
         int frameCount = e.BytesRecorded / frameBytes;
         if (frameCount <= 0) return;
 
-        bool isFloat = fmt.Encoding == WaveFormatEncoding.IeeeFloat || (fmt.Encoding == WaveFormatEncoding.Extensible && bytesPerSample == 4);
+        bool isFloat = fmt.Encoding == WaveFormatEncoding.IeeeFloat
+                       || (fmt.Encoding == WaveFormatEncoding.Extensible && bytesPerSample == 4);
         double maxAbs = 0;
 
         lock (_bufferLock)
@@ -149,17 +151,13 @@ public sealed class AudioSpectrumService : IDisposable
                 if (isFloat && bytesPerSample == 4)
                 {
                     for (int ch = 0; ch < channels; ch++)
-                    {
                         mono += BitConverter.ToSingle(e.Buffer, frameOffset + ch * 4);
-                    }
                     mono /= channels;
                 }
                 else if (bytesPerSample == 2)
                 {
                     for (int ch = 0; ch < channels; ch++)
-                    {
                         mono += BitConverter.ToInt16(e.Buffer, frameOffset + ch * 2) / 32768f;
-                    }
                     mono /= channels;
                 }
 
@@ -178,26 +176,26 @@ public sealed class AudioSpectrumService : IDisposable
     }
 
     /// <summary>
-    /// Computes 5 normalized frequency band levels in [0..1] directly from the live audio stream.
-    /// Compensates for low Windows master volume so beats remain vivid even at 10-20% volume.
+    /// Computes real-time FFT spectrum levels mapped to the chosen visualizer style:
+    /// "Bars5" (5 bands), "Mirror7" (7 symmetric mirror bands), or "Wave9" (9 fine bands).
     /// </summary>
-    public double[] SampleFiveBands(float masterVolumeScalar, bool isMuted)
+    public double[] SampleSpectrum(float masterVolumeScalar, bool isMuted, string style, double sensitivity = 1.15)
     {
         EnsureDefaultDevice();
 
         bool silent = isMuted || !IsReceivingAudio;
         if (silent)
         {
-            for (int i = 0; i < BandCount; i++)
+            for (int i = 0; i < InternalBands; i++)
             {
                 _smoothedBands[i] *= 0.72;
                 if (_smoothedBands[i] < 0.005) _smoothedBands[i] = 0;
-                _bandOutput[i] = _smoothedBands[i];
             }
-            return _bandOutput;
+            _smoothedSubBass *= 0.70;
+            if (_smoothedSubBass < 0.005) _smoothedSubBass = 0;
+            return ProjectToStyle(style);
         }
 
-        // Compensate Windows volume scaling on WASAPI loopback output
         float volComp = 1.0f / Math.Clamp(masterVolumeScalar, 0.06f, 1.0f);
 
         lock (_bufferLock)
@@ -215,23 +213,20 @@ public sealed class AudioSpectrumService : IDisposable
 
         ComputeFftInPlace(_fftReal, _fftImag);
 
-        // Frequency band edges (Hz): Sub-bass, Bass, Vocals/Mid, Snare/Upper-Mid, Treble/Hi-Hat
-        double[] bandMinHz = { 40, 150, 420, 1350, 4000 };
-        double[] bandMaxHz = { 150, 420, 1350, 4000, 13500 };
-        // Perceptual tilt weights (counteract pink-noise -3dB/oct slope in music)
-        double[] bandWeights = { 0.78, 1.05, 1.45, 2.05, 2.85 };
+        // 9 log-spaced musical frequency bands (40 Hz -> 14 kHz)
+        double[] bandEdges = { 40, 95, 180, 340, 650, 1250, 2400, 4600, 8500, 14000 };
+        double[] bandWeights = { 0.75, 0.88, 1.05, 1.25, 1.48, 1.78, 2.15, 2.65, 3.15 };
 
         double binHz = (double)_sampleRate / FftSize;
         int halfN = FftSize / 2;
-        double[] rawBands = new double[BandCount];
+        double[] rawBands = new double[InternalBands];
         double frameMax = 0;
 
-        for (int b = 0; b < BandCount; b++)
+        for (int b = 0; b < InternalBands; b++)
         {
-            int startBin = Math.Clamp((int)Math.Floor(bandMinHz[b] / binHz), 1, halfN - 1);
-            int endBin = Math.Clamp((int)Math.Ceiling(bandMaxHz[b] / binHz), startBin, halfN - 1);
+            int startBin = Math.Clamp((int)Math.Floor(bandEdges[b] / binHz), 1, halfN - 1);
+            int endBin = Math.Clamp((int)Math.Ceiling(bandEdges[b + 1] / binHz), startBin, halfN - 1);
 
-            // Mix RMS energy + bin peak so transient beats (kicks/snares/hi-hats) pop sharply
             double sumSq = 0;
             double maxBin = 0;
             int count = endBin - startBin + 1;
@@ -244,42 +239,70 @@ public sealed class AudioSpectrumService : IDisposable
             }
 
             double rms = Math.Sqrt(sumSq / Math.Max(1, count));
-            double val = (rms * 0.65 + maxBin * 0.35) * bandWeights[b];
+            double val = (rms * 0.62 + maxBin * 0.38) * bandWeights[b];
             rawBands[b] = val;
             if (val > frameMax) frameMax = val;
         }
 
-        // Smooth Automatic Gain Control (AGC) so both loud remixes and chill acoustic tracks bounce nicely
         if (frameMax > _agcPeak)
             _agcPeak = _agcPeak * 0.70 + frameMax * 0.30;
         else
             _agcPeak = Math.Max(0.018, _agcPeak * 0.992);
 
         double normDenom = Math.Max(0.02, _agcPeak * 1.15);
+        double sens = Math.Clamp(sensitivity, 0.4, 2.5);
 
-        for (int b = 0; b < BandCount; b++)
+        for (int b = 0; b < InternalBands; b++)
         {
-            double normalized = Math.Clamp(rawBands[b] / normDenom, 0.0, 1.25);
+            double normalized = Math.Clamp((rawBands[b] / normDenom) * sens, 0.0, 1.35);
 
-            // Subtle transient punch: highlight sudden beat spikes over steady background hum
             _bandSlowAvg[b] = _bandSlowAvg[b] * 0.90 + normalized * 0.10;
-            double transientBoost = Math.Max(0.0, normalized - _bandSlowAvg[b] * 0.75) * 0.45;
-            double shaped = Math.Clamp(Math.Pow(normalized, 0.85) * 0.82 + transientBoost, 0.0, 1.0);
+            double transientBoost = Math.Max(0.0, normalized - _bandSlowAvg[b] * 0.75) * 0.48;
+            double shaped = Math.Clamp(Math.Pow(normalized, 0.85) * 0.80 + transientBoost, 0.0, 1.0);
 
-            // Fast attack for crisp beat hits, smooth natural decay
             double alpha = shaped > _smoothedBands[b] ? 0.66 : 0.30;
             _smoothedBands[b] = _smoothedBands[b] * (1.0 - alpha) + shaped * alpha;
-            _bandOutput[b] = _smoothedBands[b];
         }
 
-        return _bandOutput;
+        // Dedicated sub-bass punch metric for reactive border glow
+        double subRaw = Math.Max(_smoothedBands[0], _smoothedBands[1] * 0.92);
+        double subPunch = Math.Clamp((subRaw - 0.35) * 1.65, 0.0, 1.0);
+        _smoothedSubBass = subPunch > _smoothedSubBass
+            ? _smoothedSubBass * 0.40 + subPunch * 0.60
+            : _smoothedSubBass * 0.82 + subPunch * 0.18;
+
+        return ProjectToStyle(style);
+    }
+
+    private double[] ProjectToStyle(string style)
+    {
+        return style switch
+        {
+            "Bars5" => new[]
+            {
+                Math.Max(_smoothedBands[0], _smoothedBands[1]),
+                Math.Max(_smoothedBands[2], _smoothedBands[3]),
+                (_smoothedBands[4] + _smoothedBands[5]) * 0.5,
+                Math.Max(_smoothedBands[6], _smoothedBands[7] * 0.9),
+                _smoothedBands[8]
+            },
+            "Wave9" => (double[])_smoothedBands.Clone(),
+            _ => new[] // "Mirror7": Bass punch centered, mids & highs flaring symmetrically
+            {
+                _smoothedBands[8],
+                (_smoothedBands[6] + _smoothedBands[7]) * 0.5,
+                (_smoothedBands[3] + _smoothedBands[4]) * 0.5,
+                Math.Max(_smoothedBands[0], _smoothedBands[1]),
+                (_smoothedBands[2] + _smoothedBands[5]) * 0.5,
+                (_smoothedBands[6] + _smoothedBands[7]) * 0.5,
+                _smoothedBands[8]
+            }
+        };
     }
 
     private static void ComputeFftInPlace(double[] real, double[] imag)
     {
         int n = real.Length;
-
-        // Bit-reversal permutation
         int j = 0;
         for (int i = 1; i < n; i++)
         {
@@ -290,7 +313,6 @@ public sealed class AudioSpectrumService : IDisposable
                 bit >>= 1;
             }
             j ^= bit;
-
             if (i < j)
             {
                 (real[i], real[j]) = (real[j], real[i]);
@@ -298,7 +320,6 @@ public sealed class AudioSpectrumService : IDisposable
             }
         }
 
-        // Cooley-Tukey iterative butterfly stages
         for (int len = 2; len <= n; len <<= 1)
         {
             double angle = -2.0 * Math.PI / len;
@@ -310,7 +331,6 @@ public sealed class AudioSpectrumService : IDisposable
             {
                 double wR = 1.0;
                 double wI = 0.0;
-
                 for (int k = 0; k < half; k++)
                 {
                     int even = i + k;
