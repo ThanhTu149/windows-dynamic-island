@@ -1,0 +1,20 @@
+# Build outputs
+bin/
+obj/
+out/
+publish/
+
+# Visual Studio / Rider / VS Code caches
+.vs/
+.idea/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.DotSettings.user
+
+# Logs & temporary files
+*.log
+*.tmp
+Thumbs.db
+Desktop.ini
