@@ -936,14 +936,20 @@ public partial class MainWindow : Window
         double energy = isPlayingAudio ? Math.Clamp(_smoothedPeak, 0.0, 1.0) : 0.0;
 
         // 1. Swaying + Bass-Bouncing Album Art (Expanded 56x56 & Compact 22x22)
-        if (_settings.AnimateAlbumArt && isPlayingAudio && HasActiveAudioOrMedia())
+        // Keep swaying smoothly whenever media is actively playing (even if speaker is muted or during quiet intros),
+        // and boost bounce/tilt dynamically when real FFT sub-bass energy hits!
+        bool isMediaPlaying = (_latestSmtc.HasSession && _latestSmtc.IsPlaying) || isPlayingAudio;
+        if (_settings.AnimateAlbumArt && isMediaPlaying && HasActiveAudioOrMedia())
         {
-            _motionPhase += 0.072 + energy * 0.048;
+            double effEnergy = isPlayingAudio ? energy : 0.35;
+            double effPunch = isPlayingAudio ? punch : (0.14 * Math.Max(0.0, Math.Sin(_motionPhase * 2.0)));
 
-            double targetAngle = Math.Sin(_motionPhase) * (4.6 + energy * 2.4)
-                                 + Math.Cos(_motionPhase * 2.1) * punch * 2.8;
-            double targetScale = 1.0 + punch * 0.105 + energy * 0.022;
-            double targetBob = Math.Sin(_motionPhase * 2.0) * (1.6 + punch * 1.4);
+            _motionPhase += 0.075 + effEnergy * 0.048;
+
+            double targetAngle = Math.Sin(_motionPhase) * (5.2 + effEnergy * 2.6)
+                                 + Math.Cos(_motionPhase * 2.1) * effPunch * 3.0;
+            double targetScale = 1.0 + effPunch * 0.11 + effEnergy * 0.025;
+            double targetBob = Math.Sin(_motionPhase * 2.0) * (1.8 + effPunch * 1.5);
 
             _artAngleCurrent = _artAngleCurrent * 0.72 + targetAngle * 0.28;
             _artScaleCurrent = _artScaleCurrent * 0.58 + targetScale * 0.42;
@@ -969,7 +975,7 @@ public partial class MainWindow : Window
 
         // 2. Kinetic Ken Burns drift + subtle Bass zoom on static artwork backdrop (when YouTube video isn't showing)
         bool showStaticArtMotion = _settings.LiveVideoBackdrop
-                                   && isPlayingAudio
+                                   && isMediaPlaying
                                    && BackdropArtImage.Visibility == Visibility.Visible
                                    && !_isYouTubeVideoVisible;
         if (showStaticArtMotion)
@@ -989,7 +995,7 @@ public partial class MainWindow : Window
         }
 
         // 3. Floating glowing MV bokeh particles
-        bool showParticles = _settings.LiveVideoBackdrop && isPlayingAudio && HasActiveAudioOrMedia()
+        bool showParticles = _settings.LiveVideoBackdrop && isMediaPlaying && HasActiveAudioOrMedia()
                              && _currentState == IslandVisualState.Expanded && _activeTab == 0;
         double targetPartOp = showParticles ? 0.90 : 0.0;
         ParticleCanvas.Opacity = ParticleCanvas.Opacity * 0.85 + targetPartOp * 0.15;
