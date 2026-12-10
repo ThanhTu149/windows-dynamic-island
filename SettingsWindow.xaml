@@ -1,9 +1,9 @@
 <Window x:Class="WindowsDynamicIsland.SettingsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Cài đặt Dynamic Island"
-        Width="490"
-        Height="640"
+        Title="Cài đặt Dynamic Island v4.0"
+        Width="520"
+        Height="680"
         WindowStyle="None"
         AllowsTransparency="True"
         Background="Transparent"
@@ -16,54 +16,66 @@
         UseLayoutRounding="True">
 
     <Window.Resources>
-        <Style x:Key="SectionCard" TargetType="Border">
-            <Setter Property="Background" Value="#1B1D27"/>
-            <Setter Property="BorderBrush" Value="#1EFFFFFF"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="14"/>
-            <Setter Property="Padding" Value="15,12"/>
-            <Setter Property="Margin" Value="0,0,0,12"/>
+        <Style x:Key="SectionEyebrow" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="#7AFFFFFF"/>
+            <Setter Property="FontSize" Value="10"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Margin" Value="6,4,0,6"/>
         </Style>
 
-        <Style x:Key="SectionTitle" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="#F2FFFFFF"/>
-            <Setter Property="FontSize" Value="12.5"/>
-            <Setter Property="FontWeight" Value="Bold"/>
-            <Setter Property="Margin" Value="0,0,0,10"/>
+        <Style x:Key="SectionCard" TargetType="Border">
+            <Setter Property="Background" Value="#0EFFFFFF"/>
+            <Setter Property="BorderBrush" Value="#1AFFFFFF"/>
+            <Setter Property="BorderThickness" Value="0.9"/>
+            <Setter Property="CornerRadius" Value="15"/>
+            <Setter Property="Padding" Value="15,6"/>
+            <Setter Property="Margin" Value="0,0,0,14"/>
+        </Style>
+
+        <Style x:Key="HairlineDivider" TargetType="Border">
+            <Setter Property="Height" Value="1"/>
+            <Setter Property="Background" Value="#13FFFFFF"/>
+            <Setter Property="Margin" Value="0,6"/>
         </Style>
 
         <Style x:Key="SettingLabel" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="#D6FFFFFF"/>
-            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="Foreground" Value="#E6FFFFFF"/>
+            <Setter Property="FontSize" Value="12"/>
             <Setter Property="FontWeight" Value="Medium"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
 
+        <Style x:Key="SettingSub" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="#74FFFFFF"/>
+            <Setter Property="FontSize" Value="10"/>
+            <Setter Property="Margin" Value="0,1,0,0"/>
+        </Style>
+
         <Style x:Key="ValueText" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="#FF93C5FD"/>
-            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Foreground" Value="#FF64D2FF"/>
+            <Setter Property="FontSize" Value="11.5"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
             <Setter Property="HorizontalAlignment" Value="Right"/>
         </Style>
 
         <Style x:Key="SegmentBtn" TargetType="Button">
-            <Setter Property="Background" Value="#18FFFFFF"/>
-            <Setter Property="Foreground" Value="#CCFFFFFF"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="#B4FFFFFF"/>
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Padding" Value="11,5.5"/>
-            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="Padding" Value="11,4.5"/>
+            <Setter Property="FontSize" Value="11"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="8" Padding="{TemplateBinding Padding}">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="7" Padding="{TemplateBinding Padding}">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#2DFFFFFF"/>
+                                <Setter TargetName="Bd" Property="Background" Value="#24FFFFFF"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -71,20 +83,43 @@
             </Setter>
         </Style>
 
-        <Style x:Key="DarkCheckBox" TargetType="CheckBox">
-            <Setter Property="Foreground" Value="#DEFFFFFF"/>
-            <Setter Property="FontSize" Value="12"/>
+        <Style x:Key="ActionPillBtn" TargetType="Button">
+            <Setter Property="Background" Value="#16FFFFFF"/>
+            <Setter Property="Foreground" Value="#E6FFFFFF"/>
+            <Setter Property="BorderBrush" Value="#1FFFFFFF"/>
+            <Setter Property="BorderThickness" Value="0.8"/>
             <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Margin" Value="0,5,0,3"/>
+            <Setter Property="Padding" Value="12,6"/>
+            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="9"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#2AFFFFFF"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
 
         <Style x:Key="DarkTextBox" TargetType="TextBox">
-            <Setter Property="Background" Value="#11131B"/>
+            <Setter Property="Background" Value="#0A0C12"/>
             <Setter Property="Foreground" Value="#F5FFFFFF"/>
-            <Setter Property="CaretBrush" Value="#FF60A5FA"/>
-            <Setter Property="BorderBrush" Value="#2CFFFFFF"/>
+            <Setter Property="CaretBrush" Value="#FF64D2FF"/>
+            <Setter Property="BorderBrush" Value="#24FFFFFF"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="Padding" Value="9,6"/>
+            <Setter Property="Padding" Value="10,6.5"/>
             <Setter Property="FontSize" Value="12"/>
             <Setter Property="Template">
                 <Setter.Value>
@@ -92,7 +127,7 @@
                         <Border Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="8">
+                                CornerRadius="9">
                             <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}"/>
                         </Border>
                     </ControlTemplate>
@@ -101,12 +136,12 @@
         </Style>
 
         <Style x:Key="SwatchBtn" TargetType="Button">
-            <Setter Property="Width" Value="24"/>
-            <Setter Property="Height" Value="24"/>
+            <Setter Property="Width" Value="23"/>
+            <Setter Property="Height" Value="23"/>
             <Setter Property="Margin" Value="0,0,7,0"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="BorderThickness" Value="2"/>
-            <Setter Property="BorderBrush" Value="#44FFFFFF"/>
+            <Setter Property="BorderBrush" Value="#40FFFFFF"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
@@ -120,7 +155,20 @@
         </Style>
     </Window.Resources>
 
-    <Border Background="#11131A" BorderBrush="#2EFFFFFF" BorderThickness="1.2" CornerRadius="18" Margin="8">
+    <!-- Outer macOS Sequoia Dark Glass Shell -->
+    <Border Background="#FA0D0E14" CornerRadius="22" Margin="10">
+        <Border.BorderBrush>
+            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                <GradientStop Color="#44FFFFFF" Offset="0"/>
+                <GradientStop Color="#16FFFFFF" Offset="0.5"/>
+                <GradientStop Color="#10FFFFFF" Offset="1"/>
+            </LinearGradientBrush>
+        </Border.BorderBrush>
+        <Border.BorderThickness>1.1</Border.BorderThickness>
+        <Border.Effect>
+            <DropShadowEffect Color="#000000" Opacity="0.65" BlurRadius="26" ShadowDepth="8" Direction="270"/>
+        </Border.Effect>
+
         <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
@@ -128,205 +176,301 @@
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
-            <!-- Custom Draggable Header -->
-            <Border Grid.Row="0" Background="#161822" CornerRadius="17,17,0,0" Padding="18,13"
+            <!-- macOS Titlebar with Traffic Light Dots -->
+            <Border Grid.Row="0" Background="#0AFFFFFF" CornerRadius="21,21,0,0" Padding="18,13"
+                    BorderBrush="#14FFFFFF" BorderThickness="0,0,0,1"
                     MouseLeftButtonDown="Header_MouseLeftButtonDown">
                 <Grid>
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <Ellipse Width="10" Height="10" Fill="#FF60A5FA" Margin="0,0,9,0"/>
-                        <TextBlock Text="Cài đặt Dynamic Island v3.2" Foreground="#FFFFFFFF"
-                                   FontSize="14" FontWeight="Bold"/>
+                    <!-- Traffic Lights -->
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Left">
+                        <Button Width="12" Height="12" Margin="0,0,7,0" Cursor="Hand" Click="CloseBtn_Click" ToolTip="Đóng">
+                            <Button.Template>
+                                <ControlTemplate TargetType="Button">
+                                    <Ellipse Fill="#FFFF5F56"/>
+                                </ControlTemplate>
+                            </Button.Template>
+                        </Button>
+                        <Ellipse Width="12" Height="12" Fill="#FFFFBD2E" Margin="0,0,7,0"/>
+                        <Ellipse Width="12" Height="12" Fill="#FF27C93F"/>
                     </StackPanel>
-                    <Button Style="{StaticResource IslandIconButton}" Width="28" Height="28"
+
+                    <TextBlock Text="Cài đặt Dynamic Island v4.0" Foreground="#F5FFFFFF"
+                               FontSize="13" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+
+                    <Button Style="{StaticResource IslandIconButton}" Width="26" Height="26"
                             HorizontalAlignment="Right" Click="CloseBtn_Click" ToolTip="Đóng">
-                        <TextBlock Text="✕" Foreground="#CCFFFFFF" FontSize="12.5" FontWeight="Bold"/>
+                        <TextBlock Text="✕" Foreground="#99FFFFFF" FontSize="11.5" FontWeight="Bold"/>
                     </Button>
                 </Grid>
             </Border>
 
-            <!-- Scrollable Settings Content -->
-            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="16,14,16,4">
+            <!-- Scrollable macOS Grouped Inset Settings -->
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="18,12,18,6">
                 <StackPanel>
 
-                    <!-- SECTION 1: APPEARANCE & BACKDROP -->
+                    <!-- SECTION 1: LIQUID GLASS & LAYOUT -->
+                    <TextBlock Style="{StaticResource SectionEyebrow}" Text="GIAO DIỆN &amp; LIQUID GLASS"/>
                     <Border Style="{StaticResource SectionCard}">
                         <StackPanel>
-                            <TextBlock Style="{StaticResource SectionTitle}" Text="Giao diện &amp; Hình nền"/>
+                            <Grid Margin="0,6">
+                                <TextBlock Style="{StaticResource SettingLabel}" Text="Kích thước Dynamic Island"/>
+                                <Border HorizontalAlignment="Right" Background="#14FFFFFF" CornerRadius="9" Padding="2.5">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Button x:Name="ScaleCompactBtn" Style="{StaticResource SegmentBtn}" Content="Nhỏ" Tag="Compact" Click="ScaleBtn_Click"/>
+                                        <Button x:Name="ScaleStandardBtn" Style="{StaticResource SegmentBtn}" Content="Chuẩn" Tag="Standard" Click="ScaleBtn_Click"/>
+                                        <Button x:Name="ScaleLargeBtn" Style="{StaticResource SegmentBtn}" Content="Lớn" Tag="Large" Click="ScaleBtn_Click"/>
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+                            <Border Style="{StaticResource HairlineDivider}"/>
 
-                            <!-- Size Preset -->
-                            <Grid Margin="0,0,0,10">
-                                <TextBlock Style="{StaticResource SettingLabel}" Text="Kích thước Island"/>
-                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                                    <Button x:Name="ScaleCompactBtn" Style="{StaticResource SegmentBtn}" Content="Nhỏ" Tag="Compact" Click="ScaleBtn_Click" Margin="0,0,5,0"/>
-                                    <Button x:Name="ScaleStandardBtn" Style="{StaticResource SegmentBtn}" Content="Chuẩn" Tag="Standard" Click="ScaleBtn_Click" Margin="0,0,5,0"/>
-                                    <Button x:Name="ScaleLargeBtn" Style="{StaticResource SegmentBtn}" Content="Lớn" Tag="Large" Click="ScaleBtn_Click"/>
+                            <StackPanel Margin="0,3">
+                                <Grid Margin="0,0,0,4">
+                                    <TextBlock Style="{StaticResource SettingLabel}" Text="Độ bo góc Squircle"/>
+                                    <TextBlock x:Name="CornerValText" Style="{StaticResource ValueText}" Text="34 px"/>
+                                </Grid>
+                                <Slider x:Name="CornerSlider" Style="{StaticResource AppleSlider}" Minimum="16" Maximum="36" Value="34" ValueChanged="AnySlider_ValueChanged"/>
+                            </StackPanel>
+                            <Border Style="{StaticResource HairlineDivider}"/>
+
+                            <StackPanel Margin="0,3">
+                                <Grid Margin="0,0,0,4">
+                                    <TextBlock Style="{StaticResource SettingLabel}" Text="Độ mờ nền ảnh tĩnh (Blur)"/>
+                                    <TextBlock x:Name="BlurValText" Style="{StaticResource ValueText}" Text="16 px"/>
+                                </Grid>
+                                <Slider x:Name="BlurSlider" Style="{StaticResource AppleSlider}" Minimum="0" Maximum="32" Value="16" ValueChanged="AnySlider_ValueChanged"/>
+                            </StackPanel>
+                            <Border Style="{StaticResource HairlineDivider}"/>
+
+                            <StackPanel Margin="0,3">
+                                <Grid Margin="0,0,0,4">
+                                    <TextBlock Style="{StaticResource SettingLabel}" Text="Độ rõ ảnh &amp; video nền"/>
+                                    <TextBlock x:Name="OpacityValText" Style="{StaticResource ValueText}" Text="88%"/>
+                                </Grid>
+                                <Slider x:Name="OpacitySlider" Style="{StaticResource AppleSlider}" Minimum="0" Maximum="100" Value="88" ValueChanged="AnySlider_ValueChanged"/>
+                            </StackPanel>
+                            <Border Style="{StaticResource HairlineDivider}"/>
+
+                            <StackPanel Margin="0,3">
+                                <Grid Margin="0,0,0,4">
+                                    <TextBlock Style="{StaticResource SettingLabel}" Text="Độ tối lớp phủ kính (Scrim)"/>
+                                    <TextBlock x:Name="DarknessValText" Style="{StaticResource ValueText}" Text="56%"/>
+                                </Grid>
+                                <Slider x:Name="DarknessSlider" Style="{StaticResource AppleSlider}" Minimum="20" Maximum="90" Value="56" ValueChanged="AnySlider_ValueChanged"/>
+                            </StackPanel>
+                            <Border Style="{StaticResource HairlineDivider}"/>
+
+                            <CheckBox x:Name="LockPosCheck" Style="{StaticResource AppleToggleSwitch}" Margin="0,5"
+                                      Checked="AnyCheck_Changed" Unchecked="AnyCheck_Changed">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource SettingLabel}" Text="Khóa vị trí (tránh kéo nhầm)"/>
                                 </StackPanel>
-                            </Grid>
+                            </CheckBox>
+                            <Border Style="{StaticResource HairlineDivider}"/>
 
-                            <!-- Corner Radius -->
-                            <Grid Margin="0,4,0,2">
-                                <TextBlock Style="{StaticResource SettingLabel}" Text="Độ bo góc tối đa"/>
-                                <TextBlock x:Name="CornerValText" Style="{StaticResource ValueText}" Text="30 px"/>
-                            </Grid>
-                            <Slider x:Name="CornerSlider" Minimum="14" Maximum="34" Value="30" ValueChanged="AnySlider_ValueChanged" Margin="0,0,0,8"/>
+                            <CheckBox x:Name="AutoHideFsCheck" Style="{StaticResource AppleToggleSwitch}" Margin="0,5"
+                                      Checked="AnyCheck_Changed" Unchecked="AnyCheck_Changed">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource SettingLabel}" Text="Tự ẩn khi mở Game / Video toàn màn hình"/>
+                                    <TextBlock Style="{StaticResource SettingSub}" Text="Tự hiện lại ngay khi thoát Fullscreen"/>
+                                </StackPanel>
+                            </CheckBox>
+                            <Border Style="{StaticResource HairlineDivider}"/>
 
-                            <!-- Backdrop Blur -->
-                            <Grid Margin="0,2,0,2">
-                                <TextBlock Style="{StaticResource SettingLabel}" Text="Độ mờ nền ảnh (Blur)"/>
-                                <TextBlock x:Name="BlurValText" Style="{StaticResource ValueText}" Text="18 px"/>
-                            </Grid>
-                            <Slider x:Name="BlurSlider" Minimum="0" Maximum="32" Value="18" ValueChanged="AnySlider_ValueChanged" Margin="0,0,0,8"/>
-
-                            <!-- Backdrop Opacity -->
-                            <Grid Margin="0,2,0,2">
-                                <TextBlock Style="{StaticResource SettingLabel}" Text="Độ rõ ảnh nền"/>
-                                <TextBlock x:Name="OpacityValText" Style="{StaticResource ValueText}" Text="88%"/>
-                            </Grid>
-                            <Slider x:Name="OpacitySlider" Minimum="0" Maximum="100" Value="88" ValueChanged="AnySlider_ValueChanged" Margin="0,0,0,8"/>
-
-                            <!-- Scrim Darkness -->
-                            <Grid Margin="0,2,0,2">
-                                <TextBlock Style="{StaticResource SettingLabel}" Text="Độ tối lớp phủ kính (để rõ chữ)"/>
-                                <TextBlock x:Name="DarknessValText" Style="{StaticResource ValueText}" Text="58%"/>
-                            </Grid>
-                            <Slider x:Name="DarknessSlider" Minimum="20" Maximum="90" Value="58" ValueChanged="AnySlider_ValueChanged" Margin="0,0,0,8"/>
-
-                            <CheckBox x:Name="LockPosCheck" Style="{StaticResource DarkCheckBox}" Content="Khóa vị trí (tránh kéo nhầm)" Checked="AnyCheck_Changed" Unchecked="AnyCheck_Changed"/>
-                            <CheckBox x:Name="AutoHideFsCheck" Style="{StaticResource DarkCheckBox}" Content="Tự ẩn khi mở Game / Video toàn màn hình" Checked="AnyCheck_Changed" Unchecked="AnyCheck_Changed"/>
-
-                            <Button Style="{StaticResource SegmentBtn}" Content="Đưa Dynamic Island về chính giữa mép trên"
-                                    HorizontalAlignment="Left" Margin="0,8,0,0" Click="ResetPosBtn_Click"/>
+                            <Button Style="{StaticResource ActionPillBtn}" Content="Đưa Dynamic Island về chính giữa mép trên"
+                                    HorizontalAlignment="Left" Margin="0,4,0,6" Click="ResetPosBtn_Click"/>
                         </StackPanel>
                     </Border>
 
-                    <!-- SECTION 2: FFT VISUALIZER & BASS GLOW -->
+                    <!-- SECTION 2: MUSIC, HD YOUTUBE & LIVE LYRICS -->
+                    <TextBlock Style="{StaticResource SectionEyebrow}" Text="NHẠC, VIDEO YOUTUBE HD &amp; LIVE LYRICS"/>
                     <Border Style="{StaticResource SectionCard}">
                         <StackPanel>
-                            <TextBlock Style="{StaticResource SectionTitle}" Text="Sóng nhạc FFT &amp; Hiệu ứng nhịp Bass"/>
-
-                            <!-- Visualizer Style -->
-                            <Grid Margin="0,0,0,10">
-                                <TextBlock Style="{StaticResource SettingLabel}" Text="Kiểu sóng nhạc"/>
-                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                                    <Button x:Name="VizBars5Btn" Style="{StaticResource SegmentBtn}" Content="5 cột" Tag="Bars5" Click="VizStyleBtn_Click" Margin="0,0,5,0"/>
-                                    <Button x:Name="VizMirror7Btn" Style="{StaticResource SegmentBtn}" Content="7 đối xứng" Tag="Mirror7" Click="VizStyleBtn_Click" Margin="0,0,5,0"/>
-                                    <Button x:Name="VizWave9Btn" Style="{StaticResource SegmentBtn}" Content="9 cột" Tag="Wave9" Click="VizStyleBtn_Click"/>
-                                </StackPanel>
+                            <Grid Margin="0,6">
+                                <TextBlock Style="{StaticResource SettingLabel}" Text="Hiệu ứng viền phát sáng"/>
+                                <Border HorizontalAlignment="Right" Background="#14FFFFFF" CornerRadius="9" Padding="2.5">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Button x:Name="BorderAuroraBtn" Style="{StaticResource SegmentBtn}" Content="Aurora AI" Tag="Aurora" Click="BorderStyleBtn_Click"/>
+                                        <Button x:Name="BorderBassBtn" Style="{StaticResource SegmentBtn}" Content="Bass Glow" Tag="BassGlow" Click="BorderStyleBtn_Click"/>
+                                        <Button x:Name="BorderMinimalBtn" Style="{StaticResource SegmentBtn}" Content="Tối giản" Tag="Minimal" Click="BorderStyleBtn_Click"/>
+                                    </StackPanel>
+                                </Border>
                             </Grid>
+                            <Border Style="{StaticResource HairlineDivider}"/>
 
-                            <!-- Color Mode -->
-                            <Grid Margin="0,0,0,10">
+                            <Grid Margin="0,6">
+                                <TextBlock Style="{StaticResource SettingLabel}" Text="Kiểu sóng FFT"/>
+                                <Border HorizontalAlignment="Right" Background="#14FFFFFF" CornerRadius="9" Padding="2.5">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Button x:Name="VizBars5Btn" Style="{StaticResource SegmentBtn}" Content="5 cột" Tag="Bars5" Click="VizStyleBtn_Click"/>
+                                        <Button x:Name="VizMirror7Btn" Style="{StaticResource SegmentBtn}" Content="7 đối xứng" Tag="Mirror7" Click="VizStyleBtn_Click"/>
+                                        <Button x:Name="VizWave9Btn" Style="{StaticResource SegmentBtn}" Content="9 cột" Tag="Wave9" Click="VizStyleBtn_Click"/>
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+                            <Border Style="{StaticResource HairlineDivider}"/>
+
+                            <Grid Margin="0,6">
                                 <TextBlock Style="{StaticResource SettingLabel}" Text="Chế độ màu sóng"/>
-                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                                    <Button x:Name="ColorArtBtn" Style="{StaticResource SegmentBtn}" Content="Ảnh bìa" Tag="Artwork" Click="ColorModeBtn_Click" Margin="0,0,5,0"/>
-                                    <Button x:Name="ColorRainbowBtn" Style="{StaticResource SegmentBtn}" Content="Cầu vồng" Tag="Rainbow" Click="ColorModeBtn_Click" Margin="0,0,5,0"/>
-                                    <Button x:Name="ColorCustomBtn" Style="{StaticResource SegmentBtn}" Content="Tự chọn" Tag="Custom" Click="ColorModeBtn_Click"/>
-                                </StackPanel>
+                                <Border HorizontalAlignment="Right" Background="#14FFFFFF" CornerRadius="9" Padding="2.5">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Button x:Name="ColorArtBtn" Style="{StaticResource SegmentBtn}" Content="Ảnh bìa" Tag="Artwork" Click="ColorModeBtn_Click"/>
+                                        <Button x:Name="ColorRainbowBtn" Style="{StaticResource SegmentBtn}" Content="Cầu vồng" Tag="Rainbow" Click="ColorModeBtn_Click"/>
+                                        <Button x:Name="ColorCustomBtn" Style="{StaticResource SegmentBtn}" Content="Tự chọn" Tag="Custom" Click="ColorModeBtn_Click"/>
+                                    </StackPanel>
+                                </Border>
                             </Grid>
+                            <Border Style="{StaticResource HairlineDivider}"/>
 
-                            <!-- Custom Accent Swatches -->
-                            <Grid Margin="0,0,0,10">
+                            <Grid Margin="0,6">
                                 <TextBlock Style="{StaticResource SettingLabel}" Text="Màu nhấn tự chọn"/>
                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                                    <Button Style="{StaticResource SwatchBtn}" Background="#60A5FA" Tag="#60A5FA" Click="SwatchBtn_Click" ToolTip="Furina Hydro Blue"/>
-                                    <Button Style="{StaticResource SwatchBtn}" Background="#38BDF8" Tag="#38BDF8" Click="SwatchBtn_Click" ToolTip="Sky Cyan"/>
-                                    <Button Style="{StaticResource SwatchBtn}" Background="#A78BFA" Tag="#A78BFA" Click="SwatchBtn_Click" ToolTip="Lavender Violet"/>
-                                    <Button Style="{StaticResource SwatchBtn}" Background="#FB7185" Tag="#FB7185" Click="SwatchBtn_Click" ToolTip="Sakura Rose"/>
-                                    <Button Style="{StaticResource SwatchBtn}" Background="#34D399" Tag="#34D399" Click="SwatchBtn_Click" ToolTip="Mint Emerald"/>
-                                    <Button Style="{StaticResource SwatchBtn}" Background="#FBBF24" Tag="#FBBF24" Click="SwatchBtn_Click" ToolTip="Warm Amber"/>
+                                    <Button Style="{StaticResource SwatchBtn}" Background="#0A84FF" Tag="#0A84FF" Click="SwatchBtn_Click" ToolTip="Apple Blue"/>
+                                    <Button Style="{StaticResource SwatchBtn}" Background="#64D2FF" Tag="#64D2FF" Click="SwatchBtn_Click" ToolTip="Ice Cyan"/>
+                                    <Button Style="{StaticResource SwatchBtn}" Background="#BF5AF2" Tag="#BF5AF2" Click="SwatchBtn_Click" ToolTip="Aurora Purple"/>
+                                    <Button Style="{StaticResource SwatchBtn}" Background="#FF375F" Tag="#FF375F" Click="SwatchBtn_Click" ToolTip="Music Pink"/>
+                                    <Button Style="{StaticResource SwatchBtn}" Background="#30D158" Tag="#30D158" Click="SwatchBtn_Click" ToolTip="System Green"/>
+                                    <Button Style="{StaticResource SwatchBtn}" Background="#FF9F0A" Tag="#FF9F0A" Click="SwatchBtn_Click" ToolTip="Timer Amber"/>
                                     <Button Style="{StaticResource SwatchBtn}" Background="#FFFFFF" Tag="#FFFFFF" Click="SwatchBtn_Click" ToolTip="Pure White" Margin="0"/>
                                 </StackPanel>
                             </Grid>
+                            <Border Style="{StaticResource HairlineDivider}"/>
 
-                            <!-- Sensitivity -->
-                            <Grid Margin="0,2,0,2">
-                                <TextBlock Style="{StaticResource SettingLabel}" Text="Độ nhạy nhảy sóng FFT"/>
-                                <TextBlock x:Name="SensValText" Style="{StaticResource ValueText}" Text="1.15x"/>
-                            </Grid>
-                            <Slider x:Name="SensSlider" Minimum="50" Maximum="200" Value="115" ValueChanged="AnySlider_ValueChanged" Margin="0,0,0,6"/>
+                            <StackPanel Margin="0,3">
+                                <Grid Margin="0,0,0,4">
+                                    <TextBlock Style="{StaticResource SettingLabel}" Text="Độ nhạy nhảy sóng FFT"/>
+                                    <TextBlock x:Name="SensValText" Style="{StaticResource ValueText}" Text="1.15x"/>
+                                </Grid>
+                                <Slider x:Name="SensSlider" Style="{StaticResource AppleSlider}" Minimum="50" Maximum="200" Value="115" ValueChanged="AnySlider_ValueChanged"/>
+                            </StackPanel>
+                            <Border Style="{StaticResource HairlineDivider}"/>
 
-                            <!-- Border Style (v3.0 Apple Intelligence Aurora) -->
-                            <Grid Margin="0,4,0,8">
-                                <TextBlock Style="{StaticResource SettingLabel}" Text="Hiệu ứng viền phát sáng"/>
-                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                                    <Button x:Name="BorderAuroraBtn" Style="{StaticResource SegmentBtn}" Content="Aurora AI" Tag="Aurora" Click="BorderStyleBtn_Click" Margin="0,0,5,0"/>
-                                    <Button x:Name="BorderBassBtn" Style="{StaticResource SegmentBtn}" Content="Bass Glow" Tag="BassGlow" Click="BorderStyleBtn_Click" Margin="0,0,5,0"/>
-                                    <Button x:Name="BorderMinimalBtn" Style="{StaticResource SegmentBtn}" Content="Tối giản" Tag="Minimal" Click="BorderStyleBtn_Click"/>
+                            <CheckBox x:Name="LiveVideoCheck" Style="{StaticResource AppleToggleSwitch}" Margin="0,5"
+                                      Checked="AnyCheck_Changed" Unchecked="AnyCheck_Changed">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource SettingLabel}" Text="Nền video YouTube HD trực tiếp"/>
+                                    <TextBlock Style="{StaticResource SettingSub}" Text="720×405 sắc nét, sạch 100% không dính khung web"/>
                                 </StackPanel>
-                            </Grid>
+                            </CheckBox>
+                            <Border Style="{StaticResource HairlineDivider}"/>
 
-                            <CheckBox x:Name="LiveLyricsCheck" Style="{StaticResource DarkCheckBox}" Content="Hiện lời bài hát đồng bộ chuẩn thời lượng (Live Lyrics)" Checked="AnyCheck_Changed" Unchecked="AnyCheck_Changed"/>
+                            <CheckBox x:Name="LiveLyricsCheck" Style="{StaticResource AppleToggleSwitch}" Margin="0,5"
+                                      Checked="AnyCheck_Changed" Unchecked="AnyCheck_Changed">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource SettingLabel}" Text="Lời bài hát đồng bộ chuẩn thời lượng (Sing)"/>
+                                    <TextBlock Style="{StaticResource SettingSub}" Text="Tự lọc bỏ bản Remix sai nhịp, hỗ trợ nút ±0.5s"/>
+                                </StackPanel>
+                            </CheckBox>
+                            <Border Style="{StaticResource HairlineDivider}"/>
 
-                            <!-- Lyric Sync Offset -->
-                            <Grid Margin="0,4,0,2">
-                                <TextBlock Style="{StaticResource SettingLabel}" Text="Tinh chỉnh độ lệch lời hát (Lyric Sync)"/>
-                                <TextBlock x:Name="LyricsOffsetValText" Style="{StaticResource ValueText}" Text="0.0s"/>
-                            </Grid>
-                            <Slider x:Name="LyricsOffsetSlider" Minimum="-40" Maximum="40" TickFrequency="2" IsSnapToTickEnabled="True" Value="0" ValueChanged="AnySlider_ValueChanged" Margin="0,0,0,6"/>
+                            <StackPanel Margin="0,3">
+                                <Grid Margin="0,0,0,4">
+                                    <TextBlock Style="{StaticResource SettingLabel}" Text="Tinh chỉnh độ lệch lời hát (Lyric Sync)"/>
+                                    <TextBlock x:Name="LyricsOffsetValText" Style="{StaticResource ValueText}" Text="0.0s"/>
+                                </Grid>
+                                <Slider x:Name="LyricsOffsetSlider" Style="{StaticResource AppleSlider}" Minimum="-40" Maximum="40" TickFrequency="2" IsSnapToTickEnabled="True" Value="0" ValueChanged="AnySlider_ValueChanged"/>
+                            </StackPanel>
+                            <Border Style="{StaticResource HairlineDivider}"/>
 
-                            <CheckBox x:Name="AnimateArtCheck" Style="{StaticResource DarkCheckBox}" Content="Ảnh bìa lắc lư &amp; nảy theo nhịp Bass khi phát nhạc" Checked="AnyCheck_Changed" Unchecked="AnyCheck_Changed"/>
-                            <CheckBox x:Name="LiveVideoCheck" Style="{StaticResource DarkCheckBox}" Content="Nền video YouTube trực tiếp (sạch 100%, không dính khung web) + hạt sáng" Checked="AnyCheck_Changed" Unchecked="AnyCheck_Changed"/>
-                            <CheckBox x:Name="SystemHudCheck" Style="{StaticResource DarkCheckBox}" Content="Hiện Live HUD khi cắm/rút sạc &amp; bấm phím âm lượng" Checked="AnyCheck_Changed" Unchecked="AnyCheck_Changed"/>
+                            <CheckBox x:Name="AnimateArtCheck" Style="{StaticResource AppleToggleSwitch}" Margin="0,5"
+                                      Checked="AnyCheck_Changed" Unchecked="AnyCheck_Changed">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource SettingLabel}" Text="Ảnh bìa lắc lư &amp; nảy theo nhịp Sub-Bass"/>
+                                </StackPanel>
+                            </CheckBox>
+                            <Border Style="{StaticResource HairlineDivider}"/>
+
+                            <CheckBox x:Name="SystemHudCheck" Style="{StaticResource AppleToggleSwitch}" Margin="0,5"
+                                      Checked="AnyCheck_Changed" Unchecked="AnyCheck_Changed">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource SettingLabel}" Text="Live HUD sạc pin, pin yếu &amp; phím âm lượng"/>
+                                </StackPanel>
+                            </CheckBox>
                         </StackPanel>
                     </Border>
 
-                    <!-- SECTION 3: IDLE PERSONALIZATION (ANIME THEME WALLPAPER & GREETING) -->
+                    <!-- SECTION 3: IDLE PERSONALIZATION -->
+                    <TextBlock Style="{StaticResource SectionEyebrow}" Text="CÁ NHÂN HÓA TRẠNG THÁI CHỜ (IDLE)"/>
                     <Border Style="{StaticResource SectionCard}">
                         <StackPanel>
-                            <TextBlock Style="{StaticResource SectionTitle}" Text="Cá nhân hóa trạng thái chờ (Idle)"/>
+                            <CheckBox x:Name="ShowIdleWpCheck" Style="{StaticResource AppleToggleSwitch}" Margin="0,6"
+                                      Checked="AnyCheck_Changed" Unchecked="AnyCheck_Changed">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource SettingLabel}" Text="Video nền động MP4 / ảnh lúc không nghe nhạc"/>
+                                    <TextBlock Style="{StaticResource SettingSub}" Text="Tự giải phóng bộ giải mã video khi phát nhạc"/>
+                                </StackPanel>
+                            </CheckBox>
+                            <Border Style="{StaticResource HairlineDivider}"/>
 
-                            <CheckBox x:Name="ShowIdleWpCheck" Style="{StaticResource DarkCheckBox}" Content="Hiển thị ảnh / Video MP4 động (Anime) lúc không nghe nhạc"
-                                      Checked="AnyCheck_Changed" Unchecked="AnyCheck_Changed" Margin="0,0,0,8"/>
+                            <StackPanel Margin="0,4">
+                                <TextBlock Style="{StaticResource SettingLabel}" Text="Lời chào hiển thị khi rê chuột vào:" Margin="0,0,0,6"/>
+                                <TextBox x:Name="GreetingTextBox" Style="{StaticResource DarkTextBox}" TextChanged="GreetingTextBox_TextChanged"/>
+                            </StackPanel>
+                            <Border Style="{StaticResource HairlineDivider}"/>
 
-                            <TextBlock Style="{StaticResource SettingLabel}" Text="Lời chào hiển thị khi rê chuột vào:" Margin="0,0,0,5"/>
-                            <TextBox x:Name="GreetingTextBox" Style="{StaticResource DarkTextBox}" TextChanged="GreetingTextBox_TextChanged" Margin="0,0,0,10"/>
-
-                            <CheckBox x:Name="ShowWeatherCheck" Style="{StaticResource DarkCheckBox}" Content="Hiển thị thời tiết mini cạnh đồng hồ (tự nhận diện vị trí)"
-                                      Checked="AnyCheck_Changed" Unchecked="AnyCheck_Changed" Margin="0,0,0,6"/>
+                            <CheckBox x:Name="ShowWeatherCheck" Style="{StaticResource AppleToggleSwitch}" Margin="0,5"
+                                      Checked="AnyCheck_Changed" Unchecked="AnyCheck_Changed">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource SettingLabel}" Text="Thời tiết mini cạnh đồng hồ"/>
+                                    <TextBlock Style="{StaticResource SettingSub}" Text="Để trống ô dưới để tự nhận diện theo vị trí"/>
+                                </StackPanel>
+                            </CheckBox>
                             <TextBox x:Name="WeatherCityTextBox" Style="{StaticResource DarkTextBox}" TextChanged="WeatherCityTextBox_TextChanged"
-                                     ToolTip="Để trống để tự động xác định thành phố (hoặc nhập vd: Ho Chi Minh, Hanoi)" Margin="0,0,0,10"/>
+                                     ToolTip="Để trống để tự động xác định thành phố (hoặc nhập vd: Ho Chi Minh, Hanoi)" Margin="0,4,0,6"/>
+                            <Border Style="{StaticResource HairlineDivider}"/>
 
                             <TextBlock x:Name="IdleWpPathText" Text="Nền Idle: (Chưa chọn)" Foreground="#88FFFFFF"
-                                       FontSize="10.5" TextTrimming="CharacterEllipsis" Margin="0,0,0,7"/>
-                            <StackPanel Orientation="Horizontal">
-                                <Button Style="{StaticResource SegmentBtn}" Content="Chọn ảnh / MP4..." Click="PickWallpaperBtn_Click" Margin="0,0,6,0"/>
-                                <Button Style="{StaticResource SegmentBtn}" Content="Video Furina" Click="UseFurinaVideoBtn_Click" Margin="0,0,6,0"/>
-                                <Button Style="{StaticResource SegmentBtn}" Content="Ảnh Furina" Click="UseFurinaBtn_Click" Margin="0,0,6,0"/>
-                                <Button Style="{StaticResource SegmentBtn}" Content="Xóa" Click="ClearWallpaperBtn_Click"/>
+                                       FontSize="10.5" TextTrimming="CharacterEllipsis" Margin="0,4,0,8"/>
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                <Button Style="{StaticResource ActionPillBtn}" Content="Chọn ảnh / MP4..." Click="PickWallpaperBtn_Click" Margin="0,0,6,0"/>
+                                <Button Style="{StaticResource ActionPillBtn}" Content="Video Furina" Click="UseFurinaVideoBtn_Click" Margin="0,0,6,0"/>
+                                <Button Style="{StaticResource ActionPillBtn}" Content="Ảnh Furina" Click="UseFurinaBtn_Click" Margin="0,0,6,0"/>
+                                <Button Style="{StaticResource ActionPillBtn}" Content="Xóa" Click="ClearWallpaperBtn_Click"/>
                             </StackPanel>
                         </StackPanel>
                     </Border>
 
-                    <!-- SECTION 4: POMODORO & STARTUP -->
-                    <Border Style="{StaticResource SectionCard}" Margin="0,0,0,6">
+                    <!-- SECTION 4: POMODORO & FAST STARTUP -->
+                    <TextBlock Style="{StaticResource SectionEyebrow}" Text="POMODORO &amp; HỆ THỐNG"/>
+                    <Border Style="{StaticResource SectionCard}" Margin="0,0,0,8">
                         <StackPanel>
-                            <TextBlock Style="{StaticResource SectionTitle}" Text="Pomodoro &amp; Hệ thống"/>
+                            <StackPanel Margin="0,5">
+                                <Grid Margin="0,0,0,4">
+                                    <TextBlock Style="{StaticResource SettingLabel}" Text="Thời gian tập trung mặc định"/>
+                                    <TextBlock x:Name="PomoFocusValText" Style="{StaticResource ValueText}" Text="25 phút"/>
+                                </Grid>
+                                <Slider x:Name="PomoFocusSlider" Style="{StaticResource AppleSlider}" Minimum="5" Maximum="90" TickFrequency="5" IsSnapToTickEnabled="True" Value="25" ValueChanged="AnySlider_ValueChanged"/>
+                            </StackPanel>
+                            <Border Style="{StaticResource HairlineDivider}"/>
 
-                            <Grid Margin="0,2,0,2">
-                                <TextBlock Style="{StaticResource SettingLabel}" Text="Thời gian tập trung mặc định"/>
-                                <TextBlock x:Name="PomoFocusValText" Style="{StaticResource ValueText}" Text="25 phút"/>
-                            </Grid>
-                            <Slider x:Name="PomoFocusSlider" Minimum="5" Maximum="90" TickFrequency="5" IsSnapToTickEnabled="True" Value="25" ValueChanged="AnySlider_ValueChanged" Margin="0,0,0,8"/>
+                            <StackPanel Margin="0,3">
+                                <Grid Margin="0,0,0,4">
+                                    <TextBlock Style="{StaticResource SettingLabel}" Text="Thời gian nghỉ giải lao"/>
+                                    <TextBlock x:Name="PomoBreakValText" Style="{StaticResource ValueText}" Text="5 phút"/>
+                                </Grid>
+                                <Slider x:Name="PomoBreakSlider" Style="{StaticResource AppleSlider}" Minimum="1" Maximum="30" Value="5" ValueChanged="AnySlider_ValueChanged"/>
+                            </StackPanel>
+                            <Border Style="{StaticResource HairlineDivider}"/>
 
-                            <Grid Margin="0,2,0,2">
-                                <TextBlock Style="{StaticResource SettingLabel}" Text="Thời gian nghỉ giải lao"/>
-                                <TextBlock x:Name="PomoBreakValText" Style="{StaticResource ValueText}" Text="5 phút"/>
-                            </Grid>
-                            <Slider x:Name="PomoBreakSlider" Minimum="1" Maximum="30" Value="5" ValueChanged="AnySlider_ValueChanged" Margin="0,0,0,6"/>
-
-                            <CheckBox x:Name="StartupCheck" Style="{StaticResource DarkCheckBox}" Content="Tự động khởi động cùng Windows" Checked="StartupCheck_Changed" Unchecked="StartupCheck_Changed"/>
+                            <CheckBox x:Name="StartupCheck" Style="{StaticResource AppleToggleSwitch}" Margin="0,6"
+                                      Checked="StartupCheck_Changed" Unchecked="StartupCheck_Changed">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource SettingLabel}" Text="Khởi động siêu tốc cùng Windows (0s delay)"/>
+                                    <TextBlock Style="{StaticResource SettingSub}" Text="Windows Task Scheduler · mở ngay không chờ hàng đợi"/>
+                                </StackPanel>
+                            </CheckBox>
                         </StackPanel>
                     </Border>
-
                 </StackPanel>
             </ScrollViewer>
 
-            <!-- Footer -->
-            <Border Grid.Row="2" Background="#161822" CornerRadius="0,0,17,17" Padding="16,10">
+            <!-- macOS Footer Bar -->
+            <Border Grid.Row="2" Background="#08FFFFFF" CornerRadius="0,0,21,21" Padding="18,12"
+                    BorderBrush="#14FFFFFF" BorderThickness="0,1,0,0">
                 <Grid>
-                    <Button Style="{StaticResource SegmentBtn}" Content="Khôi phục mặc định" HorizontalAlignment="Left" Click="ResetDefaultsBtn_Click"/>
-                    <Button Style="{StaticResource SegmentBtn}" Background="#FF3B82F6" Foreground="#FFFFFFFF" Content="Xong"
-                            HorizontalAlignment="Right" Padding="18,6" Click="CloseBtn_Click"/>
+                    <Button Style="{StaticResource ActionPillBtn}" Content="Khôi phục mặc định" HorizontalAlignment="Left" Click="ResetDefaultsBtn_Click"/>
+                    <Button Style="{StaticResource ActionPillBtn}" Background="#FF0A84FF" BorderBrush="#40FFFFFF" Foreground="#FFFFFFFF"
+                            Content="Xong" HorizontalAlignment="Right" Padding="24,6.5" Click="CloseBtn_Click"/>
                 </Grid>
             </Border>
         </Grid>

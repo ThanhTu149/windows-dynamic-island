@@ -38,7 +38,7 @@ public partial class SettingsWindow : Window
     {
         _loading = true;
 
-        CornerSlider.Value = Math.Clamp(_settings.CornerRadiusMax, 14, 34);
+        CornerSlider.Value = Math.Clamp(_settings.CornerRadiusMax, 16, 36);
         BlurSlider.Value = Math.Clamp(_settings.BackdropBlurRadius, 0, 32);
         OpacitySlider.Value = Math.Clamp(_settings.BackdropOpacity * 100.0, 0, 100);
         DarknessSlider.Value = Math.Clamp(_settings.BackdropDarkness * 100.0, 20, 90);
@@ -88,10 +88,10 @@ public partial class SettingsWindow : Window
 
     private void HighlightActiveSegmentButtons()
     {
-        var activeBg = new SolidColorBrush(Color.FromRgb(59, 130, 246));
+        var activeBg = new SolidColorBrush(Color.FromRgb(10, 132, 255));
         var activeFg = System.Windows.Media.Brushes.White;
-        var idleBg = new SolidColorBrush(Color.FromArgb(24, 255, 255, 255));
-        var idleFg = new SolidColorBrush(Color.FromArgb(204, 255, 255, 255));
+        var idleBg = System.Windows.Media.Brushes.Transparent;
+        var idleFg = new SolidColorBrush(Color.FromArgb(186, 255, 255, 255));
 
         void StyleGroup(System.Windows.Controls.Button[] btns, string current)
         {

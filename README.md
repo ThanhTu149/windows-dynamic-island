@@ -1,28 +1,28 @@
 <p align="center">
-  <img src="docs/hero-banner.png" alt="Windows Dynamic Island v3.0 Hero Banner" width="100%" />
+  <img src="docs/hero-banner.png" alt="Windows Dynamic Island v4.0 — Apple Liquid Glass Hero Banner" width="100%" />
 </p>
 
-<h1 align="center">Windows Dynamic Island v3.2</h1>
+<h1 align="center">Windows Dynamic Island v4.0 — Apple Liquid Glass</h1>
 
 <p align="center">
-  A lightweight, deeply customizable native <strong>macOS / iOS-inspired Dynamic Island</strong> for Windows 10 &amp; Windows 11 — built with <strong>C# WPF (.NET 10)</strong>, <strong>Windows SMTC</strong>, <strong>WebView2 YouTube Backdrop</strong>, and <strong>WASAPI Loopback FFT</strong>.
+  An authentic <strong>Apple Liquid Glass Dynamic Island</strong> for Windows 10 &amp; Windows 11 — pure OLED hardware shell, directional specular glass rim, HD YouTube video backdrop, Apple Music Sing synced lyrics, circular Focus &amp; Activity rings, and 0.2s instant logon startup.
 </p>
 
 <p align="center">
-  <a href="https://github.com/ThanhTu149/windows-dynamic-island/releases/latest"><strong>Download v3.2.0 (.exe)</strong></a> ·
-  <a href="https://www.figma.com/design/4NAO7AMX9pm3Idjx1Yr60Q"><strong>Figma Design System</strong></a>
+  <a href="https://github.com/ThanhTu149/windows-dynamic-island/releases/latest"><strong>Download v4.0.0 (.exe)</strong></a> ·
+  <a href="https://www.figma.com/design/4NAO7AMX9pm3Idjx1Yr60Q"><strong>Figma Design System (v4.0)</strong></a>
 </p>
 
 ---
 
-## What's New in v3.2
+## What's New in v4.0 — Apple Liquid Glass Edition
 
-- **Pure YouTube Video Backdrop (Zero Browser UI):** Automatically matches the playing track's exact YouTube video (by title, artist, and duration) and streams clean, muted video directly behind the glass scrim via an offscreen Microsoft Edge WebView2 IFrame host — zero browser chrome, zero search bars, works even when Chrome is minimized or on another tab!
-- **Duration-Strict Synced Lyrics + Inline Sync Nudge (`−0.5s` / `+0.5s`):** Matches LRCLIB synced timestamps strictly within `±5s` of the actual playing track duration (distinguishing Official MV vs Studio edits, rejecting out-of-sync remix mismatches), fixes SMTC timeline bursts/playback-rate drift, clears stale lines on instrumental breaks, and lets you fine-tune sync right on the lyric pill or in Settings.
-- **Swaying Bass-Reactive Album Art & MV Bokeh:** Album cover gently tilts and pulses with real sub-bass FFT energy alongside luminous floating bokeh particles.
-- **Rotating Apple Intelligence Aurora Glow Border:** Choose between swirling multi-color **Aurora AI**, reactive **Bass Glow**, or **Minimal** border modes.
-- **Animated Video MP4 / GIF Idle Wallpapers:** Play smooth looping `.mp4` / `.gif` (or static `.png`/`.jpg`/`.webp`) wallpapers behind dark glass when idle — automatically paused when hidden or playing music to save battery.
-- **System Live Activities HUD, Quick Notes + Clipboard History & Mini Weather:** Smooth pill alerts for charger/low-battery/volume keys, event-driven 12-item clipboard history (`Ghi chú` tab), and live local weather beside the clock.
+- **Authentic Apple OLED & Liquid Glass Design Language:** Pure OLED `#020203` hardware shell, continuous `34px` squircle curve, top-edge directional specular glass lighting, translucent circular Play/Pause halo, glowing floating scrub thumb, and full-pill segmented navigation (`Nhạc · File · Học · Ghi chú · Máy`).
+- **HD YouTube Video Backdrop (720×405, Zero Browser Chrome):** Automatically matches the playing track's exact YouTube video (by title, artist, and duration) and streams crisp muted HD video directly behind a contrast-calibrated glass vignette via an offscreen WebView2 IFrame host — zero browser UI, works even when Chrome is minimized or on another tab.
+- **Apple Music Sing Synced Lyrics + Inline `±0.5s` Sync Nudge:** Strictly verifies LRCLIB timestamps within `±5s` of track duration (automatically separating Official MV vs Studio cuts and rejecting mismatched Remix copy-pastes), clears stale text during instrumentals, and includes subtle inline `− / +` sync controls.
+- **Apple Watch Circular Focus Timer (`Học` Tab) & Activity Telemetry Rings (`Máy` Tab):** Real dynamic circular vector progress rings for Pomodoro Focus/Break (`#FF9F0A` / `#30D158`) and live CPU (`#64D2FF`) / RAM (`#BF5AF2`) gauges.
+- **macOS Sequoia Settings Control Center:** Complete redesign with macOS traffic-light titlebar, grouped inset glass sections, hairline dividers, real iOS `#30D158` pill **Toggle Switches**, and slim Apple sliders.
+- **0.2s Instant Windows Startup:** Uses a zero-delay Windows Task Scheduler `LogonTrigger` (bypassing Explorer's serialized 30s-per-app `HKCU\Run` boot queue) and deferred background audio/media initialization.
 
 ## Core Features
 
@@ -51,7 +51,7 @@
 
 ## Download (No .NET Required)
 
-1. Open [**Releases**](https://github.com/ThanhTu149/windows-dynamic-island/releases/latest) and download **`DynamicIsland-v3.2.0-win-x64.exe`**.
+1. Open [**Releases**](https://github.com/ThanhTu149/windows-dynamic-island/releases/latest) and download **`DynamicIsland-v4.0.0-win-x64.exe`**.
 2. Double-click to run directly — 100% standalone portable `.exe`, no runtime installation required.
 3. Click **`⚙`** inside the Island (or right-click the taskbar tray icon) to customize everything and enable **Start with Windows**.
 

@@ -120,7 +120,7 @@ public partial class App : System.Windows.Application
         _trayIcon = new Forms.NotifyIcon
         {
             Icon = CreatePillTrayIcon(),
-            Text = "Dynamic Island v3.2 for Windows",
+            Text = "Dynamic Island v4.0 — Apple Liquid Glass",
             Visible = true,
             ContextMenuStrip = menu
         };

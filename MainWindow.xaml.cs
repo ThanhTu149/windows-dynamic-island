@@ -124,8 +124,9 @@ public partial class MainWindow : Window
     private readonly List<Border> _expandedEqBars = new();
     private string _builtVisualizerStyle = "";
 
-    // Zero-allocation border brushes (Solid + Rotating Apple Intelligence Aurora Gradient)
+    // Zero-allocation border brushes (Directional Specular Glass + Solid + Rotating Apple Intelligence Aurora)
     private readonly SolidColorBrush _solidBorderBrush = new(Color.FromArgb(56, 255, 255, 255));
+    private readonly LinearGradientBrush _specularBorderBrush;
     private readonly RotateTransform _auroraRotate = new(0, 0.5, 0.5);
     private readonly LinearGradientBrush _auroraBorderBrush;
 
@@ -158,6 +159,19 @@ public partial class MainWindow : Window
         _settings = settings;
         InitializeComponent();
 
+        _specularBorderBrush = new LinearGradientBrush
+        {
+            StartPoint = new System.Windows.Point(0, 0),
+            EndPoint = new System.Windows.Point(0, 1),
+            GradientStops = new GradientStopCollection
+            {
+                new(Color.FromArgb(72, 255, 255, 255), 0.00),
+                new(Color.FromArgb(26, 255, 255, 255), 0.45),
+                new(Color.FromArgb(14, 255, 255, 255), 1.00)
+            }
+        };
+        _specularBorderBrush.Freeze();
+
         _auroraBorderBrush = new LinearGradientBrush
         {
             StartPoint = new System.Windows.Point(0, 0),
@@ -165,15 +179,15 @@ public partial class MainWindow : Window
             RelativeTransform = _auroraRotate,
             GradientStops = new GradientStopCollection
             {
-                new(Color.FromRgb(96, 165, 250), 0.00),
-                new(Color.FromRgb(167, 139, 250), 0.28),
-                new(Color.FromRgb(251, 113, 133), 0.55),
-                new(Color.FromRgb(56, 189, 248), 0.80),
-                new(Color.FromRgb(96, 165, 250), 1.00)
+                new(Color.FromRgb(100, 210, 255), 0.00),
+                new(Color.FromRgb(129, 140, 248), 0.30),
+                new(Color.FromRgb(255, 55, 95), 0.62),
+                new(Color.FromRgb(255, 159, 10), 0.85),
+                new(Color.FromRgb(100, 210, 255), 1.00)
             }
         };
 
-        IslandShell.BorderBrush = _solidBorderBrush;
+        IslandShell.BorderBrush = _specularBorderBrush;
         IslandContentGrid.SizeChanged += (_, _) => UpdateRoundedClip();
 
         SourceInitialized += (_, _) =>
@@ -716,7 +730,10 @@ public partial class MainWindow : Window
         SystemHudValue.Text = value;
         var brush = new SolidColorBrush(accentColor);
         brush.Freeze();
+        var ringBrush = new SolidColorBrush(Color.FromArgb(90, accentColor.R, accentColor.G, accentColor.B));
+        ringBrush.Freeze();
         SystemHudDot.Fill = brush;
+        SystemHudRingBg.Stroke = ringBrush;
         SystemHudValue.Foreground = brush;
         _systemHudBorderColor = accentColor;
 
@@ -1021,6 +1038,8 @@ public partial class MainWindow : Window
 
         UpdateBackdropScrimColors();
         RefreshBackdropSourceAndOpacity();
+        if (_latestSmtc.HasSession)
+            ExpandedAppBadge.Text = _isYouTubeVideoVisible ? $"YouTube HD · {_latestSmtc.SourceApp}" : _latestSmtc.SourceApp;
     }
 
     private void UpdateBackdropScrimColors()
@@ -1140,7 +1159,8 @@ public partial class MainWindow : Window
         }
         else
         {
-            _solidBorderBrush.Color = Color.FromArgb(56, 255, 255, 255);
+            if (!ReferenceEquals(IslandShell.BorderBrush, _specularBorderBrush))
+                IslandShell.BorderBrush = _specularBorderBrush;
         }
     }
 
@@ -1221,7 +1241,13 @@ public partial class MainWindow : Window
             CompactTitleText.Text = title;
             ExpandedTitleText.Text = title;
             ExpandedArtistText.Text = artist;
-            ExpandedAppBadge.Text = _latestSmtc.SourceApp;
+            ExpandedAppBadge.Text = _isYouTubeVideoVisible ? $"YouTube HD · {_latestSmtc.SourceApp}" : _latestSmtc.SourceApp;
+            string appLow = (_latestSmtc.SourceApp ?? "").ToLowerInvariant();
+            Color dotCol = appLow.Contains("spotify") ? Color.FromRgb(48, 209, 88)
+                         : (appLow.Contains("chrome") || appLow.Contains("edge") || appLow.Contains("firefox") || appLow.Contains("brave"))
+                             ? Color.FromRgb(255, 55, 95)
+                             : Color.FromRgb(100, 210, 255);
+            ExpandedSourceDot.Fill = CreateFrozenBrush(dotCol);
 
             if (_latestSmtc.Thumbnail != null)
             {
@@ -1360,7 +1386,10 @@ public partial class MainWindow : Window
         {
             var pos = _latestSmtc.GetLivePosition();
             double ratio = Math.Clamp(pos.TotalSeconds / _latestSmtc.Duration.TotalSeconds, 0.0, 1.0);
-            ProgressFillBar.Width = trackWidth * ratio;
+            double fillW = trackWidth * ratio;
+            ProgressFillBar.Width = fillW;
+            SeekBarThumb.Visibility = Visibility.Visible;
+            SeekThumbX.X = Math.Clamp(fillW - 5.0, 0.0, Math.Max(0.0, trackWidth - 10.0));
             ElapsedTimeText.Text = FormatDuration(pos);
             TotalTimeText.Text = FormatDuration(_latestSmtc.Duration);
             SeekBarContainer.Cursor = _latestSmtc.CanSeek ? System.Windows.Input.Cursors.Hand : System.Windows.Input.Cursors.Arrow;
@@ -1368,6 +1397,7 @@ public partial class MainWindow : Window
         else if (_fallbackAudioApp != null || (_latestSmtc.HasSession && _latestSmtc.IsPlaying))
         {
             ProgressFillBar.Width = trackWidth * Math.Clamp(_smoothedPeak, 0.06, 1.0);
+            SeekBarThumb.Visibility = Visibility.Collapsed;
             ElapsedTimeText.Text = "LIVE";
             TotalTimeText.Text = "";
             SeekBarContainer.Cursor = System.Windows.Input.Cursors.Arrow;
@@ -1375,6 +1405,7 @@ public partial class MainWindow : Window
         else
         {
             ProgressFillBar.Width = 0;
+            SeekBarThumb.Visibility = Visibility.Collapsed;
             ElapsedTimeText.Text = "0:00";
             TotalTimeText.Text = "0:00";
         }
@@ -1424,9 +1455,9 @@ public partial class MainWindow : Window
                 break;
             case IslandVisualState.Expanded:
             default:
-                targetW = 456 * s;
-                targetH = 224 * s;
-                targetGlow = _isYouTubeVideoVisible ? 0.16 : 0.85;
+                targetW = 464 * s;
+                targetH = 234 * s;
+                targetGlow = _isYouTubeVideoVisible ? 0.16 : 0.72;
                 break;
         }
 
@@ -1465,17 +1496,18 @@ public partial class MainWindow : Window
         if (_activeTab != 3 && _isEditingNote)
             EndQuickNoteEditing();
 
-        var activeBg = new SolidColorBrush(Color.FromArgb(54, 255, 255, 255));
-        activeBg.Freeze();
+        var activeBg = CreateFrozenBrush(Color.FromArgb(56, 255, 255, 255));
+        var activeBorder = CreateFrozenBrush(Color.FromArgb(62, 255, 255, 255));
         var activeFg = System.Windows.Media.Brushes.White;
         var inactiveBg = System.Windows.Media.Brushes.Transparent;
-        var inactiveFg = new SolidColorBrush(Color.FromArgb(172, 255, 255, 255));
-        inactiveFg.Freeze();
+        var inactiveBorder = System.Windows.Media.Brushes.Transparent;
+        var inactiveFg = CreateFrozenBrush(Color.FromArgb(162, 255, 255, 255));
 
         System.Windows.Controls.Button[] tabs = { TabMusicBtn, TabShelfBtn, TabPomodoroBtn, TabNotesBtn, TabSystemBtn };
         for (int i = 0; i < tabs.Length; i++)
         {
             tabs[i].Background = i == _activeTab ? activeBg : inactiveBg;
+            tabs[i].BorderBrush = i == _activeTab ? activeBorder : inactiveBorder;
             tabs[i].Foreground = i == _activeTab ? activeFg : inactiveFg;
         }
 
@@ -1684,28 +1716,35 @@ public partial class MainWindow : Window
         CompactPomodoroBadge.Visibility = _pomoRunning ? Visibility.Visible : Visibility.Collapsed;
 
         TabPomodoroBtn.Content = _pomoRunning ? $"Học {clock}" : "Học";
-        PomoStartPauseText.Text = _pomoRunning ? "Tạm dừng" : "Bắt đầu";
+        PomoPlayIcon.Visibility = _pomoRunning ? Visibility.Collapsed : Visibility.Visible;
+        PomoPauseIcon.Visibility = _pomoRunning ? Visibility.Visible : Visibility.Collapsed;
 
-        if (_pomoIsBreak)
-        {
-            PomoPhaseText.Text = "Nghỉ giải lao";
-            PomoPhaseText.Foreground = new SolidColorBrush(Color.FromRgb(110, 231, 183));
-            PomoPhaseBadge.Background = new SolidColorBrush(Color.FromArgb(44, 52, 211, 153));
-            PomoProgressFill.Background = new SolidColorBrush(Color.FromRgb(52, 211, 153));
-        }
-        else
-        {
-            PomoPhaseText.Text = "Tập trung học bài";
-            PomoPhaseText.Foreground = new SolidColorBrush(Color.FromRgb(147, 197, 253));
-            PomoPhaseBadge.Background = new SolidColorBrush(Color.FromArgb(44, 96, 165, 250));
-            PomoProgressFill.Background = new SolidColorBrush(Color.FromRgb(96, 165, 250));
-        }
+        // Apple Timer Amber (#FF9F0A) for Focus, Apple System Green (#30D158) for Break
+        Color theme = _pomoIsBreak ? Color.FromRgb(48, 209, 88) : Color.FromRgb(255, 159, 10);
+        var mainBrush = CreateFrozenBrush(theme);
+        var softBg = CreateFrozenBrush(Color.FromArgb(46, theme.R, theme.G, theme.B));
+        var ringBg = CreateFrozenBrush(Color.FromArgb(42, theme.R, theme.G, theme.B));
+        var innerGlow = CreateFrozenBrush(Color.FromArgb(20, theme.R, theme.G, theme.B));
+        var btnBg = CreateFrozenBrush(Color.FromArgb(56, theme.R, theme.G, theme.B));
+        var btnBorder = CreateFrozenBrush(Color.FromArgb(145, theme.R, theme.G, theme.B));
 
-        double ratio = _pomoTotalSeconds > 0
-            ? Math.Clamp(1.0 - (double)_pomoRemainingSeconds / _pomoTotalSeconds, 0.0, 1.0)
-            : 0;
-        double maxW = ExpandedPomodoroContent.ActualWidth > 0 ? ExpandedPomodoroContent.ActualWidth : 400;
-        PomoProgressFill.Width = maxW * ratio;
+        PomoPhaseText.Text = _pomoIsBreak ? "Nghỉ giải lao" : "Tập trung học bài";
+        PomoPhaseText.Foreground = mainBrush;
+        PomoPhaseBadge.Background = softBg;
+        PomoRingTrack.Stroke = ringBg;
+        PomoRingTrack.Fill = innerGlow;
+        PomoRingArc.Stroke = mainBrush;
+        PomoClockHand.Stroke = mainBrush;
+        PomoStartPauseBtn.Background = btnBg;
+        PomoStartPauseBtn.BorderBrush = btnBorder;
+        PomoPlayPath.Fill = mainBrush;
+        PomoPauseBar1.Background = mainBrush;
+        PomoPauseBar2.Background = mainBrush;
+
+        double remainingFrac = _pomoTotalSeconds > 0
+            ? Math.Clamp((double)_pomoRemainingSeconds / _pomoTotalSeconds, 0.0, 1.0)
+            : 1.0;
+        UpdateCircularArc(PomoRingArc, 72.0, 6.0, remainingFrac);
     }
 
     private void PomoStartPauseBtn_Click(object sender, RoutedEventArgs e)
@@ -1981,13 +2020,14 @@ public partial class MainWindow : Window
         {
             var stats = await Task.Run(() => _systemMonitor.Sample());
             SysCpuText.Text = $"{stats.CpuPercent:F0}%";
-            SysRamText.Text = $"{stats.RamUsedGb:F1} / {stats.RamTotalGb:F0} GB";
+            SysCpuSubText.Text = $"{Environment.ProcessorCount} luồng · {(stats.CpuPercent < 40 ? "Mát" : stats.CpuPercent < 75 ? "Ổn định" : "Tải cao")}";
+            SysRamText.Text = $"{stats.RamUsedGb:F1} GB";
+            SysRamSubText.Text = $"{stats.RamPercent:F0}% / {stats.RamTotalGb:F0} GB";
             SysNetDownText.Text = $"↓ {SystemMonitorService.FormatSpeed(stats.DownloadBytesPerSec)}";
             SysNetUpText.Text = $"↑ {SystemMonitorService.FormatSpeed(stats.UploadBytesPerSec)}";
 
-            double barMax = 172.0 * _settings.GetScaleFactor();
-            SysCpuBar.Width = Math.Max(4, barMax * (stats.CpuPercent / 100.0));
-            SysRamBar.Width = Math.Max(4, barMax * (stats.RamPercent / 100.0));
+            UpdateCircularArc(SysCpuRingArc, 44.0, 4.8, stats.CpuPercent / 100.0);
+            UpdateCircularArc(SysRamRingArc, 44.0, 4.8, stats.RamPercent / 100.0);
 
             try
             {
@@ -2355,6 +2395,38 @@ public partial class MainWindow : Window
         return ts.TotalHours >= 1
             ? $"{(int)ts.TotalHours}:{ts.Minutes:D2}:{ts.Seconds:D2}"
             : $"{(int)ts.TotalMinutes}:{ts.Seconds:D2}";
+    }
+
+    /// <summary>
+    /// Computes a crisp Apple Watch / Activity-style clockwise circular progress arc starting at 12 o'clock.
+    /// </summary>
+    private static void UpdateCircularArc(System.Windows.Shapes.Path arcPath, double size, double strokeThickness, double fraction)
+    {
+        double f = Math.Clamp(fraction, 0.0, 0.9995);
+        if (f < 0.015) f = 0.015; // subtle visible dot even at 0%
+
+        double cx = size / 2.0;
+        double cy = size / 2.0;
+        double r = (size - strokeThickness) / 2.0;
+
+        double angleRad = (f * 360.0 - 90.0) * Math.PI / 180.0;
+        var startPt = new System.Windows.Point(cx, cy - r);
+        var endPt = new System.Windows.Point(cx + r * Math.Cos(angleRad), cy + r * Math.Sin(angleRad));
+
+        var fig = new PathFigure { StartPoint = startPt, IsClosed = false, IsFilled = false };
+        fig.Segments.Add(new ArcSegment
+        {
+            Point = endPt,
+            Size = new System.Windows.Size(r, r),
+            IsLargeArc = f > 0.5,
+            SweepDirection = SweepDirection.Clockwise,
+            IsStroked = true
+        });
+
+        var geo = new PathGeometry();
+        geo.Figures.Add(fig);
+        geo.Freeze();
+        arcPath.Data = geo;
     }
 
     private static bool IsInsideElement(DependencyObject source, DependencyObject container)
