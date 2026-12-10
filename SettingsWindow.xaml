@@ -148,7 +148,7 @@
                         <Border Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="999"/>
+                                CornerRadius="11.5"/>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>

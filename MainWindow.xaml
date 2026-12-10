@@ -277,7 +277,7 @@
 
                         <Border x:Name="TabNavCapsule" Grid.Column="1" HorizontalAlignment="Center"
                                 Background="#14FFFFFF" BorderBrush="#1EFFFFFF" BorderThickness="0.75"
-                                CornerRadius="999" Padding="3,2.5">
+                                CornerRadius="14" Padding="3,2.5">
                             <StackPanel Orientation="Horizontal">
                                 <Button x:Name="TabMusicBtn" Style="{StaticResource IslandTabButton}" Content="Nhạc" PreviewMouseLeftButtonDown="TabButton_MouseDown" Tag="0"/>
                                 <Button x:Name="TabShelfBtn" Style="{StaticResource IslandTabButton}" Content="File" PreviewMouseLeftButtonDown="TabButton_MouseDown" Tag="1"/>
@@ -367,7 +367,7 @@
                         <!-- Row 1: Floating Apple Music Sing Lyric Pill (clean full-pill + subtle sync nudge) -->
                         <Border x:Name="LiveLyricBar" Grid.Row="1" Visibility="Collapsed"
                                 Background="#15FFFFFF" BorderBrush="#1CFFFFFF" BorderThickness="0.75"
-                                CornerRadius="999" Padding="6,3.5" Margin="0,8,0,0">
+                                CornerRadius="13" Padding="6,3.5" Margin="0,8,0,0">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
@@ -636,7 +636,7 @@
                             </Grid>
 
                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                <Border x:Name="PomoPhaseBadge" HorizontalAlignment="Left" Background="#28FF9F0A" CornerRadius="999" Padding="8,2">
+                                <Border x:Name="PomoPhaseBadge" HorizontalAlignment="Left" Background="#28FF9F0A" CornerRadius="10" Padding="8,2">
                                     <TextBlock x:Name="PomoPhaseText" Text="Tập trung học bài" Foreground="#FFFF9F0A"
                                                FontSize="10" FontWeight="SemiBold"/>
                                 </Border>
