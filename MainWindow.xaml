@@ -774,6 +774,7 @@
                                          BorderThickness="0" FontSize="11" AcceptsReturn="True" TextWrapping="Wrap"
                                          VerticalScrollBarVisibility="Auto"
                                          PreviewMouseLeftButtonDown="QuickNoteBox_PreviewMouseDown"
+                                         PreviewKeyDown="QuickNoteBox_PreviewKeyDown"
                                          LostKeyboardFocus="QuickNoteBox_LostKeyboardFocus"
                                          TextChanged="QuickNoteBox_TextChanged"/>
                             </Grid>

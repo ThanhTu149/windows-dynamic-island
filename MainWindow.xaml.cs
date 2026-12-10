@@ -63,6 +63,7 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _volumeHudTimer;
     private readonly DispatcherTimer _systemHudTimer;
     private readonly DispatcherTimer _noteSaveTimer;
+    private readonly DispatcherTimer _noteIdleCollapseTimer;
     private readonly DispatcherTimer _trackLookupTimer;
     private readonly DispatcherTimer _slowTimer;
 
@@ -90,6 +91,7 @@ public partial class MainWindow : Window
     private bool _isHovered;
     private bool _isPinnedOpen;
     private bool _isEditingNote;
+    private bool _noteTypedSinceFocus;
     private bool _isExternalFileDragging;
     private bool _isVolumeHudVisible;
     private bool _isSystemHudVisible;
@@ -289,6 +291,22 @@ public partial class MainWindow : Window
             _settings.QuickNoteText = QuickNoteBox.Text;
             SettingsService.Save(_settings);
             NoteSavedHint.Text = "Đã lưu ✓";
+        };
+
+        _noteIdleCollapseTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(650) };
+        _noteIdleCollapseTimer.Tick += (_, _) =>
+        {
+            _noteIdleCollapseTimer.Stop();
+            if (_isEditingNote && !_isHovered && !_isDragging)
+            {
+                EndQuickNoteEditing(collapseImmediately: true);
+            }
+        };
+
+        Deactivated += (_, _) =>
+        {
+            if (_isEditingNote)
+                EndQuickNoteEditing(collapseImmediately: !_isHovered);
         };
 
         _trackLookupTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(280) };
@@ -1645,23 +1663,55 @@ public partial class MainWindow : Window
     private void QuickNoteBox_PreviewMouseDown(object sender, MouseButtonEventArgs e)
     {
         _isEditingNote = true;
+        _noteTypedSinceFocus = false;
+        _noteIdleCollapseTimer.Stop();
         NativeWindowHelper.SetAllowKeyboardFocus(this, allowFocus: true);
         QuickNoteBox.Focus();
     }
 
-    private void QuickNoteBox_LostKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
+    private void QuickNoteBox_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
     {
-        EndQuickNoteEditing();
+        if (e.Key == Key.Escape)
+        {
+            e.Handled = true;
+            EndQuickNoteEditing(collapseImmediately: !_isHovered);
+            return;
+        }
+
+        _noteTypedSinceFocus = true;
+        if (!_isHovered)
+        {
+            // Keep island open while user is actively typing, then smoothly collapse 2s after finishing
+            _noteIdleCollapseTimer.Stop();
+            _noteIdleCollapseTimer.Interval = TimeSpan.FromMilliseconds(2000);
+            _noteIdleCollapseTimer.Start();
+        }
     }
 
-    private void EndQuickNoteEditing()
+    private void QuickNoteBox_LostKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
     {
+        EndQuickNoteEditing(collapseImmediately: false);
+    }
+
+    private void EndQuickNoteEditing(bool collapseImmediately = false)
+    {
+        _noteIdleCollapseTimer.Stop();
+        bool wasEditing = _isEditingNote;
         _isEditingNote = false;
+        _noteTypedSinceFocus = false;
+
+        if (QuickNoteBox.IsKeyboardFocused)
+            Keyboard.ClearFocus();
+
         NativeWindowHelper.SetAllowKeyboardFocus(this, allowFocus: false);
-        if (!_isHovered && !_isPinnedOpen)
+
+        if (wasEditing && !_isHovered && !_isPinnedOpen)
         {
             _collapseDelayTimer.Stop();
-            _collapseDelayTimer.Start();
+            if (collapseImmediately)
+                EvaluateVisualState();
+            else
+                _collapseDelayTimer.Start();
         }
     }
 
@@ -1670,6 +1720,16 @@ public partial class MainWindow : Window
         NoteSavedHint.Text = "Đang lưu...";
         _noteSaveTimer.Stop();
         _noteSaveTimer.Start();
+        if (_isEditingNote)
+        {
+            _noteTypedSinceFocus = true;
+            if (!_isHovered)
+            {
+                _noteIdleCollapseTimer.Stop();
+                _noteIdleCollapseTimer.Interval = TimeSpan.FromMilliseconds(2000);
+                _noteIdleCollapseTimer.Start();
+            }
+        }
     }
 
     private void RebuildClipboardUi()
@@ -2371,6 +2431,7 @@ public partial class MainWindow : Window
         _lastYouTubeSyncUtc = DateTime.MinValue;
         SetTimerHighFreq(true);
         _collapseDelayTimer.Stop();
+        _noteIdleCollapseTimer.Stop();
         _isVolumeHudVisible = false;
         _isSystemHudVisible = false;
         EvaluateVisualState();
@@ -2378,8 +2439,19 @@ public partial class MainWindow : Window
 
     private void IslandShell_MouseLeave(object sender, System.Windows.Input.MouseEventArgs e)
     {
-        if (_isDragging || _isEditingNote) return;
+        if (_isDragging) return;
         _isHovered = false;
+
+        if (_isEditingNote)
+        {
+            // If user clicked Quick Note without typing, release focus & collapse quickly (650ms).
+            // If they were actively typing, give a 2s grace window after last keystroke before collapsing.
+            _noteIdleCollapseTimer.Stop();
+            _noteIdleCollapseTimer.Interval = TimeSpan.FromMilliseconds(_noteTypedSinceFocus ? 2000 : 650);
+            _noteIdleCollapseTimer.Start();
+            return;
+        }
+
         _collapseDelayTimer.Stop();
         _collapseDelayTimer.Start();
     }
@@ -2649,6 +2721,7 @@ public partial class MainWindow : Window
         _volumeHudTimer.Stop();
         _systemHudTimer.Stop();
         _noteSaveTimer.Stop();
+        _noteIdleCollapseTimer.Stop();
         _trackLookupTimer.Stop();
         _slowTimer.Stop();
         StopBackdropVideo();
