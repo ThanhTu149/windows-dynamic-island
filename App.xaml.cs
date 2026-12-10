@@ -15,6 +15,7 @@ public partial class App : System.Windows.Application
     private const string MutexName = "Global\\WindowsDynamicIsland_SingleInstance_v1";
     private const string StartupRunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private const string StartupValueName = "WindowsDynamicIsland";
+    private const string StartupTaskName = "WindowsDynamicIsland_FastStartup";
 
     private Mutex? _singleInstanceMutex;
     private AppSettings _settings = new();
@@ -51,8 +52,9 @@ public partial class App : System.Windows.Application
         _mainWindow = new MainWindow(_settings);
         _mainWindow.OpenSettingsRequested += OpenSettingsWindow;
 
-        SetupTrayIcon();
+        // Paint the Dynamic Island pill FIRST, then attach tray icon & startup check without blocking frame 1
         _mainWindow.Show();
+        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, new Action(SetupTrayIcon));
     }
 
     private void SetupTrayIcon()
@@ -183,6 +185,7 @@ public partial class App : System.Windows.Application
 
     private static bool IsStartupEnabled()
     {
+        if (IsFastStartupTaskPresent()) return true;
         try
         {
             using var key = Registry.CurrentUser.OpenSubKey(StartupRunKey, false);
@@ -195,26 +198,128 @@ public partial class App : System.Windows.Application
         }
     }
 
+    /// <summary>
+    /// Registers a zero-delay Windows Task Scheduler Logon Task (bypasses Explorer's sequential
+    /// 30s-per-app HKCU\Run boot queue!). Falls back cleanly to HKCU\Run if schtasks is unavailable.
+    /// </summary>
     private static void SetStartupEnabled(bool enable)
     {
         try
         {
-            using var key = Registry.CurrentUser.OpenSubKey(StartupRunKey, true);
-            if (key == null) return;
+            // Always clean legacy Run key first so Windows never launches twice or stalls in Run queue
+            using (var key = Registry.CurrentUser.OpenSubKey(StartupRunKey, true))
+            {
+                key?.DeleteValue(StartupValueName, false);
+            }
+
             if (enable)
             {
                 string? exePath = Environment.ProcessPath;
-                if (!string.IsNullOrEmpty(exePath) && File.Exists(exePath))
-                {
-                    key.SetValue(StartupValueName, $"\"{exePath}\"");
-                }
+                if (string.IsNullOrEmpty(exePath) || !File.Exists(exePath)) return;
+
+                if (TryRegisterFastLogonTask(exePath)) return;
+
+                // Fallback to HKCU\Run only if Task Scheduler creation failed
+                using var key = Registry.CurrentUser.OpenSubKey(StartupRunKey, true);
+                key?.SetValue(StartupValueName, $"\"{exePath}\"");
             }
             else
             {
-                key.DeleteValue(StartupValueName, false);
+                RunSchtasks($"/Delete /TN \"{StartupTaskName}\" /F");
             }
         }
         catch { }
+    }
+
+    private static bool IsFastStartupTaskPresent()
+    {
+        return RunSchtasks($"/Query /TN \"{StartupTaskName}\"") == 0;
+    }
+
+    private static bool TryRegisterFastLogonTask(string exePath)
+    {
+        try
+        {
+            string workDir = Path.GetDirectoryName(exePath) ?? "";
+            string userId = $@"{Environment.UserDomainName}\{Environment.UserName}";
+            string xmlPath = Path.Combine(Path.GetTempPath(), "wdi_startup_task.xml");
+            string escExe = System.Security.SecurityElement.Escape(exePath) ?? exePath;
+            string escDir = System.Security.SecurityElement.Escape(workDir) ?? workDir;
+            string escUser = System.Security.SecurityElement.Escape(userId) ?? userId;
+
+            string xml = $"""
+<?xml version="1.0" encoding="UTF-16"?>
+<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+  <RegistrationInfo>
+    <Description>Launches Windows Dynamic Island immediately on user logon with zero Explorer Run-key delay.</Description>
+  </RegistrationInfo>
+  <Triggers>
+    <LogonTrigger>
+      <Enabled>true</Enabled>
+      <UserId>{escUser}</UserId>
+    </LogonTrigger>
+  </Triggers>
+  <Principals>
+    <Principal id="Author">
+      <UserId>{escUser}</UserId>
+      <LogonType>InteractiveToken</LogonType>
+      <RunLevel>LeastPrivilege</RunLevel>
+    </Principal>
+  </Principals>
+  <Settings>
+    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
+    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
+    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
+    <AllowHardTerminate>true</AllowHardTerminate>
+    <StartWhenAvailable>true</StartWhenAvailable>
+    <RunOnlyIfNetworkAvailable>false</RunOnlyIfNetworkAvailable>
+    <AllowStartOnDemand>true</AllowStartOnDemand>
+    <Enabled>true</Enabled>
+    <Hidden>false</Hidden>
+    <RunOnlyIfIdle>false</RunOnlyIfIdle>
+    <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>
+    <Priority>5</Priority>
+  </Settings>
+  <Actions Context="Author">
+    <Exec>
+      <Command>{escExe}</Command>
+      <WorkingDirectory>{escDir}</WorkingDirectory>
+    </Exec>
+  </Actions>
+</Task>
+""";
+            File.WriteAllText(xmlPath, xml, System.Text.Encoding.Unicode);
+            int rc = RunSchtasks($"/Create /TN \"{StartupTaskName}\" /XML \"{xmlPath}\" /F");
+            try { File.Delete(xmlPath); } catch { }
+            return rc == 0;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static int RunSchtasks(string arguments)
+    {
+        try
+        {
+            using var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = "schtasks.exe",
+                Arguments = arguments,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true
+            });
+            if (p == null) return -1;
+            p.WaitForExit(4000);
+            return p.ExitCode;
+        }
+        catch
+        {
+            return -1;
+        }
     }
 
     private static Icon CreatePillTrayIcon()

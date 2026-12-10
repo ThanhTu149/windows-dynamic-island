@@ -184,15 +184,13 @@ public partial class MainWindow : Window
             RestoreSavedOrDefaultPosition();
         };
 
-        Loaded += async (_, _) =>
+        Loaded += (_, _) =>
         {
             QuickNoteBox.Text = _settings.QuickNoteText ?? "";
-            ApplySettings(_settings, persist: false);
+            ApplySettings(_settings, persist: false, deferHeavyAssets: true);
             RestoreSavedOrDefaultPosition();
             UpdateClockAndBattery(triggerHud: false);
-            UpdateVolumeDisplay(triggerHud: false);
             RebuildShelfUi();
-            RebuildClipboardUi();
             InitBokehParticles();
             UpdatePomodoroUi();
             SelectTab(0, animate: false);
@@ -204,8 +202,17 @@ public partial class MainWindow : Window
             _youtubeBackdrop.VideoReadyStateChanged += OnYouTubeVideoReadyChanged;
             SystemEvents.PowerModeChanged += OnPowerModeChanged;
 
-            await _mediaService.InitializeAsync();
-            _ = RefreshWeatherAsync(force: true);
+            // Defer audio/SMTC/video/weather initialization right after first frame paints so the pill appears instantly!
+            _ = Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(async () =>
+            {
+                _spectrumService.StartAsync();
+                UpdateVolumeDisplay(triggerHud: false);
+                RebuildClipboardUi();
+                LoadIdleWallpaperIfNeeded();
+                RefreshBackdropSourceAndOpacity();
+                await _mediaService.InitializeAsync();
+                _ = RefreshWeatherAsync(force: true);
+            }));
         };
 
         _animTimer = new DispatcherTimer(DispatcherPriority.Render)
@@ -263,7 +270,7 @@ public partial class MainWindow : Window
         _slowTimer.Start();
     }
 
-    public void ApplySettings(AppSettings updated, bool persist = true)
+    public void ApplySettings(AppSettings updated, bool persist = true, bool deferHeavyAssets = false)
     {
         _settings = updated;
         if (persist) SettingsService.Save(_settings);
@@ -278,7 +285,7 @@ public partial class MainWindow : Window
             SetYouTubeVideoVisible(false);
             LiveVideoBackdropImage.Source = null;
         }
-        else if (_latestSmtc.HasSession && _latestSmtc.IsPlaying)
+        else if (!deferHeavyAssets && _latestSmtc.HasSession && _latestSmtc.IsPlaying)
         {
             ScheduleTrackLookups();
         }
@@ -289,7 +296,8 @@ public partial class MainWindow : Window
         ScrimStopBot.Color = Color.FromArgb((byte)Math.Clamp(dark * 1.15 * 255, 0, 255), 7, 8, 11);
 
         // Idle wallpaper (Image or Animated MP4!) & Greeting
-        LoadIdleWallpaperIfNeeded();
+        if (!deferHeavyAssets)
+            LoadIdleWallpaperIfNeeded();
         ExpandedGreetingText.Text = string.IsNullOrWhiteSpace(_settings.IdleGreeting)
             ? "Dynamic Island"
             : _settings.IdleGreeting;

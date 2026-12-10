@@ -3,6 +3,7 @@ bin/
 obj/
 out/
 publish/
+app/
 
 # Visual Studio / Rider / VS Code caches
 .vs/

@@ -43,8 +43,12 @@ public sealed class AudioSpectrumService : IDisposable
         {
             _hannWindow[i] = (float)(0.5 * (1.0 - Math.Cos(2.0 * Math.PI * i / (FftSize - 1))));
         }
+    }
 
-        TryStartCapture();
+    public void StartAsync()
+    {
+        if (_disposed) return;
+        _ = Task.Run(TryStartCapture);
     }
 
     public void EnsureDefaultDevice()
