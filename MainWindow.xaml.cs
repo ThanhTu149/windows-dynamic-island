@@ -290,10 +290,7 @@ public partial class MainWindow : Window
             ScheduleTrackLookups();
         }
 
-        double dark = Math.Clamp(_settings.BackdropDarkness, 0.16, 0.94);
-        ScrimStopTop.Color = Color.FromArgb((byte)Math.Clamp(dark * 0.70 * 255, 0, 255), 9, 10, 14);
-        ScrimStopMid.Color = Color.FromArgb((byte)Math.Clamp(dark * 0.96 * 255, 0, 255), 8, 9, 13);
-        ScrimStopBot.Color = Color.FromArgb((byte)Math.Clamp(dark * 1.15 * 255, 0, 255), 7, 8, 11);
+        UpdateBackdropScrimColors();
 
         // Idle wallpaper (Image or Animated MP4!) & Greeting
         if (!deferHeavyAssets)
@@ -1006,7 +1003,8 @@ public partial class MainWindow : Window
         if (effective)
         {
             LiveVideoBackdropImage.Visibility = Visibility.Visible;
-            LiveVideoBackdropImage.BeginAnimation(OpacityProperty, new DoubleAnimation(1.0, TimeSpan.FromMilliseconds(420)));
+            LiveVideoBackdropImage.BeginAnimation(OpacityProperty, new DoubleAnimation(1.0, TimeSpan.FromMilliseconds(380)));
+            AmbientGlowLayer.BeginAnimation(OpacityProperty, new DoubleAnimation(0.16, TimeSpan.FromMilliseconds(320)));
         }
         else
         {
@@ -1017,9 +1015,30 @@ public partial class MainWindow : Window
                     LiveVideoBackdropImage.Visibility = Visibility.Collapsed;
             };
             LiveVideoBackdropImage.BeginAnimation(OpacityProperty, fadeOut);
+            double restoreGlow = _currentState == IslandVisualState.Expanded ? 0.82 : 0.14;
+            AmbientGlowLayer.BeginAnimation(OpacityProperty, new DoubleAnimation(restoreGlow, TimeSpan.FromMilliseconds(260)));
         }
 
+        UpdateBackdropScrimColors();
         RefreshBackdropSourceAndOpacity();
+    }
+
+    private void UpdateBackdropScrimColors()
+    {
+        double dark = Math.Clamp(_settings.BackdropDarkness, 0.16, 0.94);
+        if (_isYouTubeVideoVisible)
+        {
+            // Lighter center vignette so crisp HD YouTube video shines vividly while top/bottom text stays legible
+            ScrimStopTop.Color = Color.FromArgb((byte)Math.Clamp(dark * 0.56 * 255, 0, 255), 7, 8, 12);
+            ScrimStopMid.Color = Color.FromArgb((byte)Math.Clamp(dark * 0.52 * 255, 0, 255), 6, 7, 10);
+            ScrimStopBot.Color = Color.FromArgb((byte)Math.Clamp(dark * 0.86 * 255, 0, 255), 5, 6, 9);
+        }
+        else
+        {
+            ScrimStopTop.Color = Color.FromArgb((byte)Math.Clamp(dark * 0.70 * 255, 0, 255), 9, 10, 14);
+            ScrimStopMid.Color = Color.FromArgb((byte)Math.Clamp(dark * 0.96 * 255, 0, 255), 8, 9, 13);
+            ScrimStopBot.Color = Color.FromArgb((byte)Math.Clamp(dark * 1.15 * 255, 0, 255), 7, 8, 11);
+        }
     }
 
     private void SyncYouTubeBackdrop(bool isPlayingAudio)
@@ -1407,7 +1426,7 @@ public partial class MainWindow : Window
             default:
                 targetW = 456 * s;
                 targetH = 224 * s;
-                targetGlow = 0.85;
+                targetGlow = _isYouTubeVideoVisible ? 0.16 : 0.85;
                 break;
         }
 

@@ -312,9 +312,9 @@ public sealed class YouTubeVideoBackdropService : IDisposable
 
                     var hostWin = new Window
                     {
-                        Width = 640,
-                        Height = 360,
-                        Left = SystemParameters.VirtualScreenLeft - 2400,
+                        Width = 1024,
+                        Height = 576,
+                        Left = SystemParameters.VirtualScreenLeft - 3200,
                         Top = SystemParameters.VirtualScreenTop,
                         ShowInTaskbar = false,
                         WindowStyle = WindowStyle.None,
@@ -323,7 +323,7 @@ public sealed class YouTubeVideoBackdropService : IDisposable
                         Background = System.Windows.Media.Brushes.Black
                     };
 
-                    var wv = new WebView2 { Width = 640, Height = 360 };
+                    var wv = new WebView2 { Width = 1024, Height = 576 };
                     hostWin.Content = wv;
                     hostWin.SourceInitialized += (_, _) => NativeWindowHelper.ConfigureHiddenHostStyle(hostWin);
                     hostWin.Show();
@@ -539,7 +539,7 @@ public sealed class YouTubeVideoBackdropService : IDisposable
                 {
                     await _webView.CoreWebView2.CallDevToolsProtocolMethodAsync(
                         "Page.startScreencast",
-                        "{\"format\":\"jpeg\",\"quality\":72,\"maxWidth\":320,\"maxHeight\":180,\"everyNthFrame\":2}");
+                        "{\"format\":\"jpeg\",\"quality\":92,\"maxWidth\":720,\"maxHeight\":405,\"everyNthFrame\":2}");
                 }
                 else
                 {
@@ -585,20 +585,44 @@ public sealed class YouTubeVideoBackdropService : IDisposable
             ? cleanTitle
             : $"{cleanTitle} {cleanArtist}";
 
+        var parsed = await FetchYouTubeSearchResultsAsync(query, ct);
+        var top = RankCandidates(parsed, cleanTitle, cleanArtist, sourceApp, durSec);
+
+        // Fallback: if title + artist yielded no duration match (e.g. generic/mismatched channel), search title alone
+        if (top.Count == 0 && !string.Equals(query, cleanTitle, StringComparison.OrdinalIgnoreCase))
+        {
+            var fallbackParsed = await FetchYouTubeSearchResultsAsync(cleanTitle, ct);
+            top = RankCandidates(fallbackParsed, cleanTitle, cleanArtist, sourceApp, durSec);
+        }
+
+        if (_searchCache.Count > 40) _searchCache.Clear();
+        _searchCache[cacheKey] = top;
+        return top;
+    }
+
+    private async Task<List<(string Id, string Title, string Channel, int Duration)>> FetchYouTubeSearchResultsAsync(string query, CancellationToken ct)
+    {
+        var parsed = new List<(string Id, string Title, string Channel, int Duration)>();
         string url = $"https://www.youtube.com/results?search_query={Uri.EscapeDataString(query)}";
         using var resp = await _http.GetAsync(url, ct);
-        if (!resp.IsSuccessStatusCode) return new();
+        if (!resp.IsSuccessStatusCode) return parsed;
 
         string html = await resp.Content.ReadAsStringAsync(ct);
         var match = InitialDataRegex.Match(html);
-        if (!match.Success) return new();
+        if (!match.Success) return parsed;
 
-        var parsed = new List<(string Id, string Title, string Channel, int Duration)>();
-        using (var doc = JsonDocument.Parse(match.Groups[1].Value))
-        {
-            ExtractVideoRenderers(doc.RootElement, parsed);
-        }
+        using var doc = JsonDocument.Parse(match.Groups[1].Value);
+        ExtractVideoRenderers(doc.RootElement, parsed);
+        return parsed;
+    }
 
+    private static List<VideoCandidate> RankCandidates(
+        List<(string Id, string Title, string Channel, int Duration)> parsed,
+        string cleanTitle,
+        string cleanArtist,
+        string sourceApp,
+        int durSec)
+    {
         if (parsed.Count == 0) return new();
 
         bool isBrowserSource = IsBrowserApp(sourceApp);
@@ -612,7 +636,7 @@ public sealed class YouTubeVideoBackdropService : IDisposable
         foreach (var item in parsed)
         {
             if (!seen.Add(item.Id)) continue;
-            if (item.Duration < 15 || item.Duration > 7200) continue; // skip shorts/2hr mixes unless matched
+            if (item.Duration < 15 || item.Duration > 7200) continue;
 
             int score = 0;
 
@@ -622,7 +646,7 @@ public sealed class YouTubeVideoBackdropService : IDisposable
                 if (diff <= 3) score += 120;
                 else if (diff <= 6) score += 85;
                 else if (diff <= maxDurationDiff) score += 35;
-                else continue; // reject mismatched durations!
+                else continue;
             }
 
             string itemTitleLow = item.Title.ToLowerInvariant();
@@ -637,7 +661,6 @@ public sealed class YouTubeVideoBackdropService : IDisposable
             double titleRatio = titleTokens.Length > 0 ? (double)titleHits / titleTokens.Length : 0;
             score += (int)(titleRatio * 60) + Math.Min(3, artistHits) * 12;
 
-            // Slightly prefer real official MV / visual channels over static "- Topic" art when duration also matches closely
             if (itemTitleLow.Contains("official") || itemTitleLow.Contains("mv") || itemTitleLow.Contains("music video"))
                 score += 10;
             if (itemChanLow.EndsWith("- topic"))
@@ -646,10 +669,7 @@ public sealed class YouTubeVideoBackdropService : IDisposable
             ranked.Add(new VideoCandidate(item.Id, item.Title, item.Channel, item.Duration, score));
         }
 
-        var top = ranked.OrderByDescending(c => c.Score).Take(3).ToList();
-        if (_searchCache.Count > 40) _searchCache.Clear();
-        _searchCache[cacheKey] = top;
-        return top;
+        return ranked.OrderByDescending(c => c.Score).Take(3).ToList();
     }
 
     private static void ExtractVideoRenderers(JsonElement el, List<(string Id, string Title, string Channel, int Duration)> output)
@@ -758,8 +778,8 @@ public sealed class YouTubeVideoBackdropService : IDisposable
 <meta charset="utf-8">
 <style>
   html, body { margin:0; padding:0; width:100%; height:100%; overflow:hidden; background:#000; }
-  /* Slight 8% edge zoom ensures zero YouTube chrome / letterboxing edges ever appear */
-  #wrap { position:fixed; inset:-8%; width:116%; height:116%; pointer-events:none; }
+  /* Minimal 3% edge trim preserves crisp HD framing without over-zooming */
+  #wrap { position:fixed; inset:-3%; width:106%; height:106%; pointer-events:none; }
   iframe { width:100%; height:100%; border:0; pointer-events:none; }
 </style>
 </head>
@@ -799,18 +819,22 @@ public sealed class YouTubeVideoBackdropService : IDisposable
           modestbranding: 1,
           rel: 0,
           playsinline: 1,
+          vq: 'hd720',
           start: Math.floor(sec || 0),
           origin: 'https://island.local'
         },
         events: {
           onReady: function(e) {
             e.target.mute();
+            try { e.target.setPlaybackQuality('hd720'); } catch (_) {}
             if (autoPlay) e.target.playVideo();
             if (!tickTimer) tickTimer = setInterval(sendTick, 600);
             sendTick();
           },
           onStateChange: function(e) {
-            if (e.data === 1) { try { e.target.mute(); } catch (_) {} }
+            if (e.data === 1) {
+              try { e.target.mute(); e.target.setPlaybackQuality('hd720'); } catch (_) {}
+            }
             sendTick();
           },
           onError: function(e) {
@@ -821,7 +845,7 @@ public sealed class YouTubeVideoBackdropService : IDisposable
     } else {
       try {
         player.mute();
-        player.loadVideoById({ videoId: vid, startSeconds: sec || 0 });
+        player.loadVideoById({ videoId: vid, startSeconds: sec || 0, suggestedQuality: 'hd720' });
         if (!autoPlay) player.pauseVideo();
       } catch (e) {}
     }

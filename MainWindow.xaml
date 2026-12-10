@@ -64,13 +64,13 @@
                         </Image.Effect>
                     </Image>
 
-                    <!-- Pure YouTube Video Stream Layer (WebView2 offscreen IFrame, zero browser UI, zero WPF blur lag) -->
+                    <!-- Pure HD YouTube Video Stream Layer (720x405 WebView2 offscreen IFrame, HighQuality scaling, zero blur) -->
                     <Image x:Name="LiveVideoBackdropImage"
                            Stretch="UniformToFill"
-                           RenderOptions.BitmapScalingMode="Linear"
+                           RenderOptions.BitmapScalingMode="HighQuality"
                            Visibility="Collapsed"
                            Opacity="0"
-                           Margin="-8"/>
+                           Margin="0"/>
 
                     <!-- Animated MP4 / Video Idle Wallpaper Layer (hardware decoded, auto-paused when inactive) -->
                     <MediaElement x:Name="BackdropVideoPlayer"
