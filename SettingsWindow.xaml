@@ -65,6 +65,7 @@
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Padding" Value="11,4.5"/>
+            <Setter Property="Margin" Value="1,0"/>
             <Setter Property="FontSize" Value="11"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Template">
@@ -75,7 +76,7 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#24FFFFFF"/>
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.86"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -156,7 +157,7 @@
     </Window.Resources>
 
     <!-- Outer macOS Sequoia Dark Glass Shell -->
-    <Border Background="#FA0D0E14" CornerRadius="22" Margin="10">
+    <Border Background="#FA111218" CornerRadius="20" Margin="10">
         <Border.BorderBrush>
             <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
                 <GradientStop Color="#44FFFFFF" Offset="0"/>
@@ -177,7 +178,7 @@
             </Grid.RowDefinitions>
 
             <!-- macOS Titlebar with Traffic Light Dots -->
-            <Border Grid.Row="0" Background="#0AFFFFFF" CornerRadius="21,21,0,0" Padding="18,13"
+            <Border Grid.Row="0" Background="#0AFFFFFF" CornerRadius="19,19,0,0" Padding="18,13"
                     BorderBrush="#14FFFFFF" BorderThickness="0,0,0,1"
                     MouseLeftButtonDown="Header_MouseLeftButtonDown">
                 <Grid>
@@ -315,7 +316,7 @@
                                 <Border HorizontalAlignment="Right" Background="#14FFFFFF" CornerRadius="9" Padding="2.5">
                                     <StackPanel Orientation="Horizontal">
                                         <Button x:Name="ColorArtBtn" Style="{StaticResource SegmentBtn}" Content="Ảnh bìa" Tag="Artwork" Click="ColorModeBtn_Click"/>
-                                        <Button x:Name="ColorRainbowBtn" Style="{StaticResource SegmentBtn}" Content="Cầu vồng" Tag="Rainbow" Click="ColorModeBtn_Click"/>
+                                        <Button x:Name="ColorRainbowBtn" Style="{StaticResource SegmentBtn}" Content="Aurora" Tag="Rainbow" Click="ColorModeBtn_Click"/>
                                         <Button x:Name="ColorCustomBtn" Style="{StaticResource SegmentBtn}" Content="Tự chọn" Tag="Custom" Click="ColorModeBtn_Click"/>
                                     </StackPanel>
                                 </Border>
@@ -465,11 +466,11 @@
             </ScrollViewer>
 
             <!-- macOS Footer Bar -->
-            <Border Grid.Row="2" Background="#08FFFFFF" CornerRadius="0,0,21,21" Padding="18,12"
+            <Border Grid.Row="2" Background="#08FFFFFF" CornerRadius="0,0,19,19" Padding="18,12"
                     BorderBrush="#14FFFFFF" BorderThickness="0,1,0,0">
                 <Grid>
                     <Button Style="{StaticResource ActionPillBtn}" Content="Khôi phục mặc định" HorizontalAlignment="Left" Click="ResetDefaultsBtn_Click"/>
-                    <Button Style="{StaticResource ActionPillBtn}" Background="#FF0A84FF" BorderBrush="#40FFFFFF" Foreground="#FFFFFFFF"
+                    <Button Style="{StaticResource ActionPillBtn}" Background="#FF0A84FF" BorderThickness="0" Foreground="#FFFFFFFF"
                             Content="Xong" HorizontalAlignment="Right" Padding="24,6.5" Click="CloseBtn_Click"/>
                 </Grid>
             </Border>

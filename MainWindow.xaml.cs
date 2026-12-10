@@ -27,9 +27,20 @@ public partial class MainWindow : Window
         Expanded
     }
 
-    private static readonly SolidColorBrush LyricActiveBrush = CreateFrozenBrush(Color.FromArgb(242, 186, 230, 253));
-    private static readonly SolidColorBrush LyricDimBrush = CreateFrozenBrush(Color.FromArgb(140, 186, 230, 253));
-    private static readonly SolidColorBrush LyricToastBrush = CreateFrozenBrush(Color.FromRgb(110, 231, 183));
+    private static readonly SolidColorBrush LyricActiveBrush = CreateFrozenBrush(Color.FromArgb(245, 255, 255, 255));
+    private static readonly SolidColorBrush LyricDimBrush = CreateFrozenBrush(Color.FromArgb(148, 255, 255, 255));
+    private static readonly SolidColorBrush LyricToastBrush = CreateFrozenBrush(Color.FromRgb(48, 209, 88));
+
+    // Apple Intelligence Aurora Spectrum Stops (Cyan -> Blue -> Indigo -> Purple -> Pink -> Amber)
+    private static readonly Color[] AuroraPalette =
+    {
+        Color.FromRgb(100, 210, 255),
+        Color.FromRgb(10, 132, 255),
+        Color.FromRgb(94, 92, 230),
+        Color.FromRgb(191, 90, 242),
+        Color.FromRgb(255, 55, 95),
+        Color.FromRgb(255, 159, 10)
+    };
 
     private static SolidColorBrush CreateFrozenBrush(Color c)
     {
@@ -146,9 +157,10 @@ public partial class MainWindow : Window
     private int _dragStartWinY;
     private int _dragWinWidthPx;
 
-    // File Shelf drag-out
+    // File Shelf drag-out & Clipboard highlight
     private System.Windows.Point _shelfDragStart;
     private string? _shelfDragFilePath;
+    private string? _lastCopiedClipText;
 
     public event Action? OpenSettingsRequested;
     public AppSettings Settings => _settings;
@@ -165,8 +177,8 @@ public partial class MainWindow : Window
             EndPoint = new System.Windows.Point(0, 1),
             GradientStops = new GradientStopCollection
             {
-                new(Color.FromArgb(72, 255, 255, 255), 0.00),
-                new(Color.FromArgb(26, 255, 255, 255), 0.45),
+                new(Color.FromArgb(78, 255, 255, 255), 0.00),
+                new(Color.FromArgb(28, 255, 255, 255), 0.45),
                 new(Color.FromArgb(14, 255, 255, 255), 1.00)
             }
         };
@@ -180,15 +192,21 @@ public partial class MainWindow : Window
             GradientStops = new GradientStopCollection
             {
                 new(Color.FromRgb(100, 210, 255), 0.00),
-                new(Color.FromRgb(129, 140, 248), 0.30),
-                new(Color.FromRgb(255, 55, 95), 0.62),
-                new(Color.FromRgb(255, 159, 10), 0.85),
+                new(Color.FromRgb(10, 132, 255), 0.22),
+                new(Color.FromRgb(191, 90, 242), 0.48),
+                new(Color.FromRgb(255, 55, 95), 0.72),
+                new(Color.FromRgb(255, 159, 10), 0.88),
                 new(Color.FromRgb(100, 210, 255), 1.00)
             }
         };
 
         IslandShell.BorderBrush = _specularBorderBrush;
         IslandContentGrid.SizeChanged += (_, _) => UpdateRoundedClip();
+        VolumeHudTrack.SizeChanged += (_, _) =>
+        {
+            if (_cachedMasterVol >= 0 && VolumeHudTrack.ActualWidth > 10)
+                VolumeHudFill.Width = _cachedMasterMuted ? 0 : VolumeHudTrack.ActualWidth * _cachedMasterVol;
+        };
 
         SourceInitialized += (_, _) =>
         {
@@ -252,6 +270,7 @@ public partial class MainWindow : Window
             _volumeHudTimer.Stop();
             _isVolumeHudVisible = false;
             ApplyActiveViewVisibility();
+            AnimateToCurrentStateSize(isExpanding: false);
         };
 
         _systemHudTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(3200) };
@@ -342,7 +361,7 @@ public partial class MainWindow : Window
 
         if (!_settings.ShowWeather)
         {
-            IdleWeatherText.Visibility = Visibility.Collapsed;
+            IdleWeatherPanel.Visibility = Visibility.Collapsed;
             ExpandedWeatherBadge.Visibility = Visibility.Collapsed;
         }
         else
@@ -450,9 +469,9 @@ public partial class MainWindow : Window
         ExpandedEqPanel.Children.Clear();
 
         int count = style switch { "Bars5" => 5, "Wave9" => 9, _ => 7 };
-        double compactW = count >= 9 ? 2.0 : 2.4;
-        double expandedW = count >= 9 ? 2.4 : 2.9;
-        double marginX = count >= 9 ? 0.85 : 1.1;
+        double compactW = count >= 9 ? 2.2 : 2.8;
+        double expandedW = count >= 9 ? 2.6 : 3.0;
+        double marginX = count >= 9 ? 0.9 : 1.15;
 
         for (int i = 0; i < count; i++)
         {
@@ -694,11 +713,12 @@ public partial class MainWindow : Window
         {
             if (w.HasData && _settings.ShowWeather)
             {
-                IdleWeatherText.Text = $"{w.IconGlyph} {w.TempText}";
-                IdleWeatherText.Visibility = Visibility.Visible;
+                IdleWeatherIcon.Text = w.IconGlyph;
+                IdleWeatherText.Text = w.TempText;
+                IdleWeatherPanel.Visibility = Visibility.Visible;
 
-                string locSuffix = string.IsNullOrWhiteSpace(w.City) ? "" : $" • {w.City}";
-                ExpandedWeatherText.Text = $"{w.IconGlyph} {w.TempText} • {w.Condition}{locSuffix}";
+                string locSuffix = string.IsNullOrWhiteSpace(w.City) ? "" : $" · {w.City}";
+                ExpandedWeatherText.Text = $"{w.IconGlyph} {w.TempText} · {w.Condition}{locSuffix}";
                 ExpandedWeatherBadge.Visibility = Visibility.Visible;
 
                 if (_currentState == IslandVisualState.IdlePill)
@@ -706,7 +726,7 @@ public partial class MainWindow : Window
             }
             else
             {
-                IdleWeatherText.Visibility = Visibility.Collapsed;
+                IdleWeatherPanel.Visibility = Visibility.Collapsed;
                 ExpandedWeatherBadge.Visibility = Visibility.Collapsed;
             }
         });
@@ -722,18 +742,23 @@ public partial class MainWindow : Window
         }
     }
 
-    private void ShowSystemLiveHud(string title, string value, Color accentColor)
+    private void ShowSystemLiveHud(string title, string value, Color accentColor, bool isChargingBolt = false, double ringFraction = 0.85)
     {
         if (!_settings.ShowSystemLiveHud || _isManuallyHidden) return;
 
         SystemHudTitle.Text = title;
         SystemHudValue.Text = value;
-        var brush = new SolidColorBrush(accentColor);
-        brush.Freeze();
-        var ringBrush = new SolidColorBrush(Color.FromArgb(90, accentColor.R, accentColor.G, accentColor.B));
-        ringBrush.Freeze();
+        var brush = CreateFrozenBrush(accentColor);
+        var ringBgBrush = CreateFrozenBrush(Color.FromArgb(62, accentColor.R, accentColor.G, accentColor.B));
+        SystemHudRingBg.Stroke = ringBgBrush;
+        SystemHudRingArc.Stroke = brush;
+        UpdateCircularArc(SystemHudRingArc, 18.0, 2.1, ringFraction);
+
+        SystemHudBolt.Visibility = isChargingBolt ? Visibility.Visible : Visibility.Collapsed;
+        SystemHudBoltPath.Fill = brush;
+        SystemHudDot.Visibility = isChargingBolt ? Visibility.Collapsed : Visibility.Visible;
         SystemHudDot.Fill = brush;
-        SystemHudRingBg.Stroke = ringBrush;
+
         SystemHudValue.Foreground = brush;
         _systemHudBorderColor = accentColor;
 
@@ -745,7 +770,8 @@ public partial class MainWindow : Window
         if (_currentState != IslandVisualState.Expanded)
         {
             double s = _settings.GetScaleFactor();
-            IslandShell.BeginAnimation(WidthProperty, new DoubleAnimation(262 * s, TimeSpan.FromMilliseconds(260))
+            double hudW = isChargingBolt ? 256 : 268;
+            IslandShell.BeginAnimation(WidthProperty, new DoubleAnimation(hudW * s, TimeSpan.FromMilliseconds(260))
             {
                 EasingFunction = new BackEase { EasingMode = EasingMode.EaseOut, Amplitude = 0.22 }
             });
@@ -1196,12 +1222,26 @@ public partial class MainWindow : Window
         }
     }
 
+    private static Color SampleAuroraColor(double t)
+    {
+        double wrapped = ((t % 1.0) + 1.0) % 1.0;
+        double scaled = wrapped * (AuroraPalette.Length - 1);
+        int idx = Math.Clamp((int)Math.Floor(scaled), 0, AuroraPalette.Length - 2);
+        double frac = scaled - idx;
+        Color a = AuroraPalette[idx];
+        Color b = AuroraPalette[idx + 1];
+        return Color.FromRgb(
+            (byte)(a.R + (b.R - a.R) * frac),
+            (byte)(a.G + (b.G - a.G) * frac),
+            (byte)(a.B + (b.B - a.B) * frac));
+    }
+
     private Color GetEffectiveAccentColor()
     {
         if (_settings.VisualizerColorMode == "Custom")
-            return ParseHexColor(_settings.CustomAccentHex, Color.FromRgb(96, 165, 250));
+            return ParseHexColor(_settings.CustomAccentHex, Color.FromRgb(10, 132, 255));
         if (_settings.VisualizerColorMode == "Rainbow")
-            return HsvToRgb(_rainbowPhase, 0.78, 1.0);
+            return SampleAuroraColor(_rainbowPhase / 360.0);
         return _artworkAccent;
     }
 
@@ -1212,19 +1252,21 @@ public partial class MainWindow : Window
 
         if (_settings.VisualizerColorMode == "Rainbow")
         {
+            int n = Math.Max(1, _compactEqBars.Count);
+            double shift = (_rainbowPhase / 360.0) * 0.22;
             for (int i = 0; i < _compactEqBars.Count; i++)
             {
-                double hue = (_rainbowPhase + i * (300.0 / Math.Max(1, _compactEqBars.Count))) % 360.0;
-                var b = new SolidColorBrush(HsvToRgb(hue, 0.78, 1.0));
-                b.Freeze();
+                double baseT = n > 1 ? (double)i / (n - 1) : 0.0;
+                // Gentle Apple Intelligence Aurora shimmer across bars (Cyan -> Blue -> Purple -> Pink -> Amber)
+                double t = Math.Clamp(baseT * 0.88 + Math.Sin(shift * Math.PI * 2.0) * 0.12 + 0.06, 0.0, 1.0);
+                var b = CreateFrozenBrush(SampleAuroraColor(t));
                 _compactEqBars[i].Background = b;
                 if (i < _expandedEqBars.Count) _expandedEqBars[i].Background = b;
             }
             return;
         }
 
-        var solid = new SolidColorBrush(accent);
-        solid.Freeze();
+        var solid = CreateFrozenBrush(accent);
         foreach (var bar in _compactEqBars) bar.Background = solid;
         foreach (var bar in _expandedEqBars) bar.Background = solid;
     }
@@ -1238,7 +1280,9 @@ public partial class MainWindow : Window
             string title = _latestSmtc.Title;
             string artist = string.IsNullOrWhiteSpace(_latestSmtc.Artist) ? _latestSmtc.SourceApp : _latestSmtc.Artist;
 
-            CompactTitleText.Text = title;
+            bool hasDistinctArtist = !string.IsNullOrWhiteSpace(_latestSmtc.Artist)
+                                     && !string.Equals(_latestSmtc.Artist, _latestSmtc.SourceApp, StringComparison.OrdinalIgnoreCase);
+            CompactTitleText.Text = hasDistinctArtist ? $"{title} · {_latestSmtc.Artist}" : title;
             ExpandedTitleText.Text = title;
             ExpandedArtistText.Text = artist;
             ExpandedAppBadge.Text = _isYouTubeVideoVisible ? $"YouTube HD · {_latestSmtc.SourceApp}" : _latestSmtc.SourceApp;
@@ -1442,14 +1486,14 @@ public partial class MainWindow : Window
         switch (_currentState)
         {
             case IslandVisualState.IdlePill:
-                bool hasWeather = IdleWeatherText.Visibility == Visibility.Visible;
-                double baseW = _pomoRunning ? (hasWeather ? 268 : 220) : (hasWeather ? 228 : 182);
+                bool hasWeather = IdleWeatherPanel.Visibility == Visibility.Visible;
+                double baseW = _pomoRunning ? (hasWeather ? 286 : 238) : (hasWeather ? 236 : 194);
                 targetW = baseW * s;
                 targetH = 34 * s;
                 targetGlow = 0.08;
                 break;
             case IslandVisualState.CompactAudio:
-                targetW = (_pomoRunning ? 310 : 272) * s;
+                targetW = (_pomoRunning ? 322 : 296) * s;
                 targetH = 36 * s;
                 targetGlow = 0.16;
                 break;
@@ -1628,26 +1672,34 @@ public partial class MainWindow : Window
         var entries = _clipboardService.Entries;
         ClipboardEmptyHint.Visibility = entries.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 
+        var copiedBg = CreateFrozenBrush(Color.FromArgb(38, 48, 209, 88));
+        var copiedBorder = CreateFrozenBrush(Color.FromArgb(95, 48, 209, 88));
+        var copiedFg = CreateFrozenBrush(Color.FromRgb(110, 240, 150));
+        var normalBg = CreateFrozenBrush(Color.FromArgb(20, 255, 255, 255));
+        var normalBorder = CreateFrozenBrush(Color.FromArgb(30, 255, 255, 255));
+        var normalFg = CreateFrozenBrush(Color.FromArgb(232, 255, 255, 255));
+
         foreach (var text in entries)
         {
             string oneLine = text.Replace("\r", " ").Replace("\n", " ").Trim();
-            if (oneLine.Length > 60) oneLine = oneLine[..60] + "…";
+            if (oneLine.Length > 52) oneLine = oneLine[..52] + "…";
+            bool isCopied = string.Equals(text, _lastCopiedClipText, StringComparison.Ordinal);
 
             var itemBtn = new System.Windows.Controls.Button
             {
                 Content = new TextBlock
                 {
                     Text = oneLine,
-                    Foreground = new SolidColorBrush(Color.FromArgb(230, 255, 255, 255)),
-                    FontSize = 10.5,
+                    Foreground = isCopied ? copiedFg : normalFg,
+                    FontSize = 10,
+                    FontWeight = isCopied ? FontWeights.SemiBold : FontWeights.Normal,
                     TextTrimming = TextTrimming.CharacterEllipsis,
-                    HorizontalAlignment = System.Windows.HorizontalAlignment.Left
+                    HorizontalAlignment = System.Windows.HorizontalAlignment.Left,
+                    VerticalAlignment = VerticalAlignment.Center
                 },
-                HorizontalContentAlignment = System.Windows.HorizontalAlignment.Left,
-                Padding = new Thickness(8, 5, 8, 5),
-                Margin = new Thickness(0, 0, 0, 4),
-                Style = (Style)System.Windows.Application.Current.Resources["PillBadgeButton"],
-                Background = new SolidColorBrush(Color.FromArgb(24, 255, 255, 255)),
+                Style = (Style)System.Windows.Application.Current.Resources["ClipboardRowButton"],
+                Background = isCopied ? copiedBg : normalBg,
+                BorderBrush = isCopied ? copiedBorder : normalBorder,
                 ToolTip = "Click để copy lại vào Clipboard"
             };
 
@@ -1655,15 +1707,17 @@ public partial class MainWindow : Window
             itemBtn.PreviewMouseLeftButtonDown += (_, args) =>
             {
                 args.Handled = true;
+                _lastCopiedClipText = captured;
                 _clipboardService.CopyBackToClipboard(captured);
+                RebuildClipboardUi();
                 ClipHeaderTitle.Text = "ĐÃ COPY ✓";
-                ClipHeaderTitle.Foreground = new SolidColorBrush(Color.FromRgb(74, 222, 128));
-                var resetT = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1200) };
+                ClipHeaderTitle.Foreground = CreateFrozenBrush(Color.FromRgb(48, 209, 88));
+                var resetT = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1400) };
                 resetT.Tick += (_, _) =>
                 {
                     resetT.Stop();
                     ClipHeaderTitle.Text = "LỊCH SỬ COPY";
-                    ClipHeaderTitle.Foreground = new SolidColorBrush(Color.FromArgb(153, 255, 255, 255));
+                    ClipHeaderTitle.Foreground = CreateFrozenBrush(Color.FromArgb(146, 255, 255, 255));
                 };
                 resetT.Start();
             };
@@ -1721,9 +1775,11 @@ public partial class MainWindow : Window
 
         // Apple Timer Amber (#FF9F0A) for Focus, Apple System Green (#30D158) for Break
         Color theme = _pomoIsBreak ? Color.FromRgb(48, 209, 88) : Color.FromRgb(255, 159, 10);
+        Color activePresetText = _pomoIsBreak ? Color.FromRgb(110, 240, 150) : Color.FromRgb(255, 190, 90);
         var mainBrush = CreateFrozenBrush(theme);
         var softBg = CreateFrozenBrush(Color.FromArgb(46, theme.R, theme.G, theme.B));
-        var ringBg = CreateFrozenBrush(Color.FromArgb(42, theme.R, theme.G, theme.B));
+        var softBorder = CreateFrozenBrush(Color.FromArgb(105, theme.R, theme.G, theme.B));
+        var ringBg = CreateFrozenBrush(Color.FromArgb(46, theme.R, theme.G, theme.B));
         var innerGlow = CreateFrozenBrush(Color.FromArgb(20, theme.R, theme.G, theme.B));
         var btnBg = CreateFrozenBrush(Color.FromArgb(56, theme.R, theme.G, theme.B));
         var btnBorder = CreateFrozenBrush(Color.FromArgb(145, theme.R, theme.G, theme.B));
@@ -1741,10 +1797,43 @@ public partial class MainWindow : Window
         PomoPauseBar1.Background = mainBrush;
         PomoPauseBar2.Background = mainBrush;
 
+        // Sync mini Focus Ring badges in Idle & Compact Pills
+        IdlePomodoroBadge.Background = softBg;
+        IdlePomodoroBadge.BorderBrush = softBorder;
+        IdlePomodoroText.Foreground = mainBrush;
+        IdlePomoRingTrack.Stroke = ringBg;
+        IdlePomoRingArc.Stroke = mainBrush;
+
+        CompactPomodoroBadge.Background = softBg;
+        CompactPomodoroBadge.BorderBrush = softBorder;
+        CompactPomodoroText.Foreground = mainBrush;
+        CompactPomoRingTrack.Stroke = ringBg;
+        CompactPomoRingArc.Stroke = mainBrush;
+
         double remainingFrac = _pomoTotalSeconds > 0
             ? Math.Clamp((double)_pomoRemainingSeconds / _pomoTotalSeconds, 0.0, 1.0)
             : 1.0;
         UpdateCircularArc(PomoRingArc, 72.0, 6.0, remainingFrac);
+        UpdateCircularArc(IdlePomoRingArc, 10.0, 1.7, remainingFrac);
+        UpdateCircularArc(CompactPomoRingArc, 10.0, 1.7, remainingFrac);
+
+        // Highlight active preset chip in warm amber (or green for break) matching Figma v4.0
+        string activeTag = $"{(_pomoIsBreak ? "break" : "focus")}:{_pomoTotalSeconds / 60}";
+        var activeChipBg = CreateFrozenBrush(Color.FromArgb(56, theme.R, theme.G, theme.B));
+        var activeChipBorder = CreateFrozenBrush(Color.FromArgb(120, theme.R, theme.G, theme.B));
+        var activeChipFg = CreateFrozenBrush(activePresetText);
+        var idleChipBg = CreateFrozenBrush(Color.FromArgb(20, 255, 255, 255));
+        var idleChipBorder = CreateFrozenBrush(Color.FromArgb(34, 255, 255, 255));
+        var idleChipFg = CreateFrozenBrush(Color.FromArgb(186, 255, 255, 255));
+
+        System.Windows.Controls.Button[] presets = { PomoPreset15, PomoPreset25, PomoPreset45, PomoPresetB5, PomoPresetB10 };
+        foreach (var btn in presets)
+        {
+            bool isSelected = string.Equals(btn.Tag?.ToString(), activeTag, StringComparison.OrdinalIgnoreCase);
+            btn.Background = isSelected ? activeChipBg : idleChipBg;
+            btn.BorderBrush = isSelected ? activeChipBorder : idleChipBorder;
+            btn.Foreground = isSelected ? activeChipFg : idleChipFg;
+        }
     }
 
     private void PomoStartPauseBtn_Click(object sender, RoutedEventArgs e)
@@ -1789,7 +1878,8 @@ public partial class MainWindow : Window
             _collapseDelayTimer.Stop();
             SelectTab(1, animate: true);
             EvaluateVisualState();
-            ShelfDropZone.BorderBrush = new SolidColorBrush(Color.FromRgb(96, 165, 250));
+            ShelfDashedBorder.Stroke = CreateFrozenBrush(Color.FromRgb(10, 132, 255));
+            ShelfDropZone.Background = CreateFrozenBrush(Color.FromArgb(28, 10, 132, 255));
             ShelfDropLabel.Text = "Thả file vào ngay để lưu tạm!";
         }
     }
@@ -1806,14 +1896,16 @@ public partial class MainWindow : Window
     private void Window_PreviewDragLeave(object sender, System.Windows.DragEventArgs e)
     {
         _isExternalFileDragging = false;
-        ShelfDropZone.BorderBrush = new SolidColorBrush(Color.FromArgb(56, 255, 255, 255));
+        ShelfDashedBorder.Stroke = CreateFrozenBrush(Color.FromArgb(107, 10, 132, 255));
+        ShelfDropZone.Background = CreateFrozenBrush(Color.FromArgb(13, 255, 255, 255));
         ShelfDropLabel.Text = "Kéo thả ảnh, PDF, tài liệu vào đây để giữ tạm";
     }
 
     private void Window_PreviewDrop(object sender, System.Windows.DragEventArgs e)
     {
         _isExternalFileDragging = false;
-        ShelfDropZone.BorderBrush = new SolidColorBrush(Color.FromArgb(56, 255, 255, 255));
+        ShelfDashedBorder.Stroke = CreateFrozenBrush(Color.FromArgb(107, 10, 132, 255));
+        ShelfDropZone.Background = CreateFrozenBrush(Color.FromArgb(13, 255, 255, 255));
         ShelfDropLabel.Text = "Kéo thả ảnh, PDF, tài liệu vào đây để giữ tạm";
 
         if (!e.Data.GetDataPresent(System.Windows.DataFormats.FileDrop)) return;
@@ -1848,7 +1940,7 @@ public partial class MainWindow : Window
         int count = _settings.ShelfFiles.Count;
 
         TabShelfBtn.Content = count > 0 ? $"File ({count})" : "File";
-        ShelfCountHint.Text = count > 0 ? $"{count} file đang giữ (kéo ra ngoài để thả vào app khác)" : "0 file đang giữ tạm";
+        ShelfCountHint.Text = count > 0 ? $"{count} file đang giữ · kéo thả sang Zalo, Chrome, VS Code" : "0 file đang giữ tạm";
         ShelfEmptyHint.Visibility = count == 0 ? Visibility.Visible : Visibility.Collapsed;
         ShelfScrollViewer.Visibility = count > 0 ? Visibility.Visible : Visibility.Collapsed;
         ShelfClearBtn.Visibility = count > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -1861,19 +1953,22 @@ public partial class MainWindow : Window
     {
         string name = Path.GetFileName(filePath);
         if (string.IsNullOrEmpty(name)) name = filePath;
+        string ext = Path.GetExtension(filePath).TrimStart('.').ToUpperInvariant();
+        if (string.IsNullOrEmpty(ext)) ext = Directory.Exists(filePath) ? "DIR" : "FILE";
+        if (ext.Length > 4) ext = ext[..4];
 
         var tile = new Border
         {
-            Width = 78,
-            Height = 82,
-            CornerRadius = new CornerRadius(12),
-            Background = new SolidColorBrush(Color.FromArgb(30, 255, 255, 255)),
-            BorderBrush = new SolidColorBrush(Color.FromArgb(36, 255, 255, 255)),
-            BorderThickness = new Thickness(1),
-            Margin = new Thickness(0, 0, 8, 0),
-            Padding = new Thickness(5),
+            Width = 96,
+            Height = 84,
+            CornerRadius = new CornerRadius(14),
+            Background = CreateFrozenBrush(Color.FromArgb(20, 255, 255, 255)),
+            BorderBrush = CreateFrozenBrush(Color.FromArgb(36, 255, 255, 255)),
+            BorderThickness = new Thickness(0.9),
+            Margin = new Thickness(0, 0, 10, 0),
+            Padding = new Thickness(6),
             Cursor = System.Windows.Input.Cursors.Hand,
-            ToolTip = $"{filePath}\n(Kéo ra ngoài để thả • Double-click để mở)"
+            ToolTip = $"{filePath}\n(Kéo ra ngoài để thả · Double-click để mở)"
         };
 
         var root = new Grid();
@@ -1883,43 +1978,98 @@ public partial class MainWindow : Window
             HorizontalAlignment = System.Windows.HorizontalAlignment.Center
         };
 
-        var iconImg = new System.Windows.Controls.Image
+        UIElement visualBadge;
+        ImageSource? imgPreview = LoadImageThumbnailOnly(filePath);
+        if (imgPreview != null)
         {
-            Width = 34,
-            Height = 34,
-            Stretch = Stretch.Uniform,
-            Source = LoadFilePreviewOrIcon(filePath),
-            HorizontalAlignment = System.Windows.HorizontalAlignment.Center
-        };
-        RenderOptions.SetBitmapScalingMode(iconImg, BitmapScalingMode.HighQuality);
+            var imgContainer = new Border
+            {
+                Width = 38,
+                Height = 38,
+                CornerRadius = new CornerRadius(10),
+                BorderBrush = CreateFrozenBrush(Color.FromArgb(52, 255, 255, 255)),
+                BorderThickness = new Thickness(0.8),
+                HorizontalAlignment = System.Windows.HorizontalAlignment.Center
+            };
+            var innerGrid = new Grid
+            {
+                Clip = new RectangleGeometry(new Rect(0, 0, 36.4, 36.4), 9.2, 9.2)
+            };
+            var previewImg = new System.Windows.Controls.Image
+            {
+                Source = imgPreview,
+                Stretch = Stretch.UniformToFill
+            };
+            RenderOptions.SetBitmapScalingMode(previewImg, BitmapScalingMode.HighQuality);
+            innerGrid.Children.Add(previewImg);
+            imgContainer.Child = innerGrid;
+            visualBadge = imgContainer;
+        }
+        else
+        {
+            // Authentic Figma v4.0 Apple Color-Coded Extension Squircle Badge (38x38, r=10)
+            Color accent = ext switch
+            {
+                "PDF" => Color.FromRgb(255, 55, 95),
+                "PNG" or "JPG" or "JPEG" or "WEBP" or "GIF" or "SVG" or "DOC" or "DOCX" or "TXT" or "MD" => Color.FromRgb(10, 132, 255),
+                "CS" or "XAML" or "PY" or "JS" or "TS" or "JSON" or "HTML" or "CSS" or "M" or "CPP" => Color.FromRgb(191, 90, 242),
+                "XLS" or "XLSX" or "CSV" => Color.FromRgb(48, 209, 88),
+                "ZIP" or "RAR" or "7Z" or "MP4" or "MOV" or "DIR" => Color.FromRgb(255, 159, 10),
+                _ => Color.FromRgb(100, 210, 255)
+            };
+            visualBadge = new Border
+            {
+                Width = 38,
+                Height = 38,
+                CornerRadius = new CornerRadius(10),
+                Background = CreateFrozenBrush(Color.FromArgb(56, accent.R, accent.G, accent.B)),
+                BorderBrush = CreateFrozenBrush(Color.FromArgb(130, accent.R, accent.G, accent.B)),
+                BorderThickness = new Thickness(0.9),
+                HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
+                Child = new TextBlock
+                {
+                    Text = ext,
+                    Foreground = CreateFrozenBrush(Color.FromRgb(
+                        (byte)Math.Min(255, accent.R + 55),
+                        (byte)Math.Min(255, accent.G + 55),
+                        (byte)Math.Min(255, accent.B + 55))),
+                    FontSize = ext.Length >= 4 ? 9.5 : 10.5,
+                    FontWeight = FontWeights.Bold,
+                    HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center
+                }
+            };
+        }
 
         var label = new TextBlock
         {
             Text = name,
-            Foreground = new SolidColorBrush(Color.FromArgb(230, 255, 255, 255)),
+            Foreground = CreateFrozenBrush(Color.FromArgb(230, 255, 255, 255)),
             FontSize = 9.5,
+            FontWeight = FontWeights.Medium,
             TextTrimming = TextTrimming.CharacterEllipsis,
-            MaxWidth = 66,
+            MaxWidth = 84,
             HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
-            Margin = new Thickness(0, 5, 0, 0)
+            Margin = new Thickness(0, 6, 0, 0)
         };
 
-        stack.Children.Add(iconImg);
+        stack.Children.Add(visualBadge);
         stack.Children.Add(label);
         root.Children.Add(stack);
 
         var removeBtn = new System.Windows.Controls.Button
         {
             Content = "×",
-            Width = 17,
-            Height = 17,
-            FontSize = 11,
+            Width = 16,
+            Height = 16,
+            FontSize = 10.5,
             FontWeight = FontWeights.Bold,
+            Opacity = 0.65,
             HorizontalAlignment = System.Windows.HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Top,
             Margin = new Thickness(0, -3, -3, 0),
             Style = (Style)System.Windows.Application.Current.Resources["IslandIconButton"],
-            Background = new SolidColorBrush(Color.FromArgb(145, 20, 20, 26)),
+            Background = CreateFrozenBrush(Color.FromArgb(140, 18, 18, 24)),
             ToolTip = "Gỡ khỏi ngăn kéo"
         };
         removeBtn.Click += (_, args) =>
@@ -1964,7 +2114,7 @@ public partial class MainWindow : Window
         return tile;
     }
 
-    private static ImageSource? LoadFilePreviewOrIcon(string filePath)
+    private static ImageSource? LoadImageThumbnailOnly(string filePath)
     {
         try
         {
@@ -1974,21 +2124,11 @@ public partial class MainWindow : Window
                 var bmp = new BitmapImage();
                 bmp.BeginInit();
                 bmp.CacheOption = BitmapCacheOption.OnLoad;
-                bmp.DecodePixelWidth = 68;
+                bmp.DecodePixelWidth = 76;
                 bmp.UriSource = new Uri(filePath, UriKind.Absolute);
                 bmp.EndInit();
                 bmp.Freeze();
                 return bmp;
-            }
-            if (File.Exists(filePath))
-            {
-                using var ico = System.Drawing.Icon.ExtractAssociatedIcon(filePath);
-                if (ico != null)
-                {
-                    var src = Imaging.CreateBitmapSourceFromHIcon(ico.Handle, Int32Rect.Empty, BitmapSizeOptions.FromWidthAndHeight(36, 36));
-                    src.Freeze();
-                    return src;
-                }
             }
         }
         catch { }
@@ -2034,13 +2174,18 @@ public partial class MainWindow : Window
                 var power = Forms.SystemInformation.PowerStatus;
                 if (power.BatteryChargeStatus != Forms.BatteryChargeStatus.NoSystemBattery)
                 {
-                    int pct = (int)Math.Round(power.BatteryLifePercent * 100);
-                    string status = power.PowerLineStatus == Forms.PowerLineStatus.Online ? "Đang sạc" : "Dùng pin";
-                    SysPowerText.Text = $"{pct}% • {status}";
+                    double frac = Math.Clamp(power.BatteryLifePercent, 0.0, 1.0);
+                    int pct = (int)Math.Round(frac * 100);
+                    bool charging = power.PowerLineStatus == Forms.PowerLineStatus.Online;
+                    string status = charging ? "Đang sạc" : "Dùng pin";
+                    SysPowerText.Text = $"{pct}% · {status}";
+                    SysBatteryIconPanel.Visibility = Visibility.Visible;
+                    ApplyIosBatteryPill(SysBatteryBody, SysBatteryFill, SysBatteryNub, 16.5, frac, charging, pct <= 20);
                 }
                 else
                 {
                     SysPowerText.Text = "Nguồn AC (Desktop)";
+                    SysBatteryIconPanel.Visibility = Visibility.Collapsed;
                 }
             }
             catch { }
@@ -2066,6 +2211,10 @@ public partial class MainWindow : Window
             dayName = char.ToUpper(dayName[0], viCulture) + dayName[1..];
         ExpandedDateText.Text = $"{dayName}, {now:dd/MM/yyyy}";
 
+        ExpandedIdleSubtitle.Text = (_idleWallpaperIsVideo && _settings.ShowIdleWallpaper)
+            ? "Nền Video MP4 · Sẵn sàng phát nhạc"
+            : "Sẵn sàng phát nhạc";
+
         try
         {
             var power = Forms.SystemInformation.PowerStatus;
@@ -2078,9 +2227,9 @@ public partial class MainWindow : Window
                 if (_lastPowerOnline.HasValue && _lastPowerOnline.Value != charging && triggerHud)
                 {
                     if (charging)
-                        ShowSystemLiveHud("Đã cắm sạc pin", $"⚡ {pct}%", Color.FromRgb(74, 222, 128));
+                        ShowSystemLiveHud("Đang sạc pin", $"{pct}%", Color.FromRgb(48, 209, 88), isChargingBolt: true, ringFraction: frac);
                     else
-                        ShowSystemLiveHud("Đã rút sạc", $"{pct}%", Color.FromRgb(251, 191, 36));
+                        ShowSystemLiveHud("Đã rút sạc", $"{pct}%", Color.FromRgb(255, 159, 10), isChargingBolt: false, ringFraction: frac);
                 }
                 _lastPowerOnline = charging;
 
@@ -2088,36 +2237,65 @@ public partial class MainWindow : Window
                 else if (pct <= 20 && !_lowBatteryAlertShown && triggerHud)
                 {
                     _lowBatteryAlertShown = true;
-                    ShowSystemLiveHud("Pin yếu — hãy cắm sạc", $"{pct}%", Color.FromRgb(248, 113, 113));
+                    ShowSystemLiveHud("Pin yếu · Hãy cắm sạc", $"{pct}%", Color.FromRgb(255, 69, 58), isChargingBolt: false, ringFraction: frac);
                 }
 
                 IdleBatteryIconPanel.Visibility = Visibility.Visible;
                 ExpandedBatteryIconPanel.Visibility = Visibility.Visible;
+                SysBatteryIconPanel.Visibility = Visibility.Visible;
                 IdleBatteryText.Text = $"{pct}%";
                 ExpandedBatteryText.Text = charging ? $"Đang sạc {pct}%" : $"{pct}%";
+                ExpandedBatteryText.Foreground = CreateFrozenBrush(
+                    charging ? Color.FromArgb(242, 48, 209, 88)
+                    : pct <= 20 ? Color.FromRgb(255, 69, 58)
+                    : Color.FromArgb(232, 255, 255, 255));
+                SysPowerText.Text = $"{pct}% · {(charging ? "Đang sạc" : "Dùng pin")}";
 
-                var fillColor = charging
-                    ? Color.FromRgb(74, 222, 128)
-                    : pct <= 20
-                        ? Color.FromRgb(248, 113, 113)
-                        : Color.FromArgb(230, 255, 255, 255);
-                var fillBrush = new SolidColorBrush(fillColor);
-                fillBrush.Freeze();
-
-                IdleBatteryFill.Background = fillBrush;
-                IdleBatteryFill.Width = Math.Max(2.0, 13.4 * frac);
-                ExpandedBatteryFill.Background = fillBrush;
-                ExpandedBatteryFill.Width = Math.Max(2.0, 16.8 * frac);
+                bool isLow = pct <= 20;
+                ApplyIosBatteryPill(IdleBatteryBody, IdleBatteryFill, IdleBatteryNub, 18.4, frac, charging, isLow);
+                ApplyIosBatteryPill(ExpandedBatteryBody, ExpandedBatteryFill, ExpandedBatteryNub, 18.4, frac, charging, isLow);
+                ApplyIosBatteryPill(SysBatteryBody, SysBatteryFill, SysBatteryNub, 16.5, frac, charging, isLow);
             }
             else
             {
                 IdleBatteryIconPanel.Visibility = Visibility.Collapsed;
                 ExpandedBatteryIconPanel.Visibility = Visibility.Collapsed;
+                SysBatteryIconPanel.Visibility = Visibility.Collapsed;
                 IdleBatteryText.Text = now.ToString("dd/MM");
                 ExpandedBatteryText.Text = "Desktop";
+                ExpandedBatteryText.Foreground = CreateFrozenBrush(Color.FromArgb(232, 255, 255, 255));
             }
         }
         catch { }
+    }
+
+    private static void ApplyIosBatteryPill(Border body, Border fill, Border nub, double maxFillWidth, double fraction, bool charging, bool isLow)
+    {
+        Color fillColor, borderColor, bgColor;
+        if (charging)
+        {
+            fillColor = Color.FromRgb(48, 209, 88);
+            borderColor = Color.FromArgb(184, 48, 209, 88);
+            bgColor = Color.FromArgb(40, 48, 209, 88);
+        }
+        else if (isLow)
+        {
+            fillColor = Color.FromRgb(255, 69, 58);
+            borderColor = Color.FromArgb(184, 255, 69, 58);
+            bgColor = Color.FromArgb(40, 255, 69, 58);
+        }
+        else
+        {
+            fillColor = Color.FromArgb(235, 255, 255, 255);
+            borderColor = Color.FromArgb(140, 255, 255, 255);
+            bgColor = Color.FromArgb(22, 255, 255, 255);
+        }
+
+        body.Background = CreateFrozenBrush(bgColor);
+        body.BorderBrush = CreateFrozenBrush(borderColor);
+        nub.Background = CreateFrozenBrush(borderColor);
+        fill.Background = CreateFrozenBrush(fillColor);
+        fill.Width = Math.Max(2.5, maxFillWidth * Math.Clamp(fraction, 0.0, 1.0));
     }
 
     private void UpdateVolumeDisplay(bool triggerHud = false)
@@ -2141,7 +2319,7 @@ public partial class MainWindow : Window
         IdleVolFill.Width = muted ? 0 : idleTrackW * vol;
 
         VolumeHudPercent.Text = muted ? "0%" : $"{pct}%";
-        double hudMaxW = Math.Max(40, IslandShell.ActualWidth - 88);
+        double hudMaxW = VolumeHudTrack.ActualWidth > 10 ? VolumeHudTrack.ActualWidth : Math.Max(40, IslandShell.ActualWidth - 96);
         VolumeHudFill.Width = muted ? 0 : hudMaxW * vol;
 
         if (triggerHud) ShowVolumeHudBriefly();
@@ -2168,6 +2346,12 @@ public partial class MainWindow : Window
             _isVolumeHudVisible = true;
             SetTimerHighFreq(true);
             ApplyActiveViewVisibility();
+            double s = _settings.GetScaleFactor();
+            IslandShell.BeginAnimation(WidthProperty, new DoubleAnimation(252 * s, TimeSpan.FromMilliseconds(220))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            });
+            IslandShell.BeginAnimation(HeightProperty, new DoubleAnimation(36 * s, TimeSpan.FromMilliseconds(200)));
             _volumeHudTimer.Stop();
             _volumeHudTimer.Start();
         }

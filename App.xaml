@@ -5,9 +5,11 @@
     <Application.Resources>
         <FontFamily x:Key="AppFont">pack://application:,,,/Assets/Fonts/#Be Vietnam Pro</FontFamily>
 
+        <!-- True Circular Icon Button (uses Ellipse so any square size is 100% circular) -->
         <Style x:Key="IslandIconButton" TargetType="Button">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="Foreground" Value="#F2FFFFFF"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Focusable" Value="False"/>
@@ -15,24 +17,25 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="Bd"
-                                Background="{TemplateBinding Background}"
-                                BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="22"
-                                Width="{TemplateBinding Width}"
-                                Height="{TemplateBinding Height}"
-                                RenderTransformOrigin="0.5,0.5">
+                        <Grid x:Name="Root"
+                              Width="{TemplateBinding Width}"
+                              Height="{TemplateBinding Height}"
+                              RenderTransformOrigin="0.5,0.5">
+                            <Ellipse x:Name="BgCircle"
+                                     Fill="{TemplateBinding Background}"
+                                     Stroke="{TemplateBinding BorderBrush}"
+                                     StrokeThickness="{TemplateBinding BorderThickness}"/>
                             <ContentPresenter HorizontalAlignment="Center"
                                               VerticalAlignment="Center"/>
-                        </Border>
+                        </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#24FFFFFF"/>
+                                <Setter TargetName="BgCircle" Property="Opacity" Value="0.88"/>
+                                <Setter TargetName="BgCircle" Property="Fill" Value="#28FFFFFF"/>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#38FFFFFF"/>
-                                <Setter TargetName="Bd" Property="RenderTransform">
+                                <Setter TargetName="BgCircle" Property="Fill" Value="#3CFFFFFF"/>
+                                <Setter TargetName="Root" Property="RenderTransform">
                                     <Setter.Value>
                                         <ScaleTransform ScaleX="0.90" ScaleY="0.90"/>
                                     </Setter.Value>
@@ -47,10 +50,55 @@
             </Setter>
         </Style>
 
-        <!-- Apple Liquid Glass Circular Halo Play/Pause -->
+        <!-- Circular Action Button that preserves custom tinted Background/BorderBrush on hover (Pomodoro Play/Pause) -->
+        <Style x:Key="TintedCircleButton" TargetType="Button">
+            <Setter Property="Background" Value="#36FF9F0A"/>
+            <Setter Property="BorderBrush" Value="#88FF9F0A"/>
+            <Setter Property="BorderThickness" Value="1.1"/>
+            <Setter Property="Foreground" Value="#FFFF9F0A"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="RenderTransformOrigin" Value="0.5,0.5"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid x:Name="Root"
+                              Width="{TemplateBinding Width}"
+                              Height="{TemplateBinding Height}"
+                              RenderTransformOrigin="0.5,0.5">
+                            <Ellipse x:Name="BgCircle"
+                                     Fill="{TemplateBinding Background}"
+                                     Stroke="{TemplateBinding BorderBrush}"
+                                     StrokeThickness="{TemplateBinding BorderThickness}"/>
+                            <Ellipse x:Name="HoverOverlay" Fill="#00FFFFFF" IsHitTestVisible="False"/>
+                            <ContentPresenter HorizontalAlignment="Center"
+                                              VerticalAlignment="Center"/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="HoverOverlay" Property="Fill" Value="#1EFFFFFF"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="HoverOverlay" Property="Fill" Value="#30FFFFFF"/>
+                                <Setter TargetName="Root" Property="RenderTransform">
+                                    <Setter.Value>
+                                        <ScaleTransform ScaleX="0.90" ScaleY="0.90"/>
+                                    </Setter.Value>
+                                </Setter>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.30"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Apple Liquid Glass Circular Halo Play/Pause (40x40) -->
         <Style x:Key="PrimaryPlayButton" TargetType="Button">
-            <Setter Property="Background" Value="#22FFFFFF"/>
-            <Setter Property="BorderBrush" Value="#36FFFFFF"/>
+            <Setter Property="Background" Value="#24FFFFFF"/>
+            <Setter Property="BorderBrush" Value="#3DFFFFFF"/>
             <Setter Property="BorderThickness" Value="0.9"/>
             <Setter Property="Foreground" Value="#FFFFFFFF"/>
             <Setter Property="Cursor" Value="Hand"/>
@@ -58,25 +106,25 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="Bd"
-                                Background="{TemplateBinding Background}"
-                                BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="22"
-                                Width="{TemplateBinding Width}"
-                                Height="{TemplateBinding Height}"
-                                RenderTransformOrigin="0.5,0.5">
+                        <Grid x:Name="Root"
+                              Width="{TemplateBinding Width}"
+                              Height="{TemplateBinding Height}"
+                              RenderTransformOrigin="0.5,0.5">
+                            <Ellipse x:Name="BgCircle"
+                                     Fill="{TemplateBinding Background}"
+                                     Stroke="{TemplateBinding BorderBrush}"
+                                     StrokeThickness="{TemplateBinding BorderThickness}"/>
                             <ContentPresenter HorizontalAlignment="Center"
                                               VerticalAlignment="Center"/>
-                        </Border>
+                        </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#34FFFFFF"/>
-                                <Setter TargetName="Bd" Property="BorderBrush" Value="#52FFFFFF"/>
+                                <Setter TargetName="BgCircle" Property="Fill" Value="#36FFFFFF"/>
+                                <Setter TargetName="BgCircle" Property="Stroke" Value="#58FFFFFF"/>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#46FFFFFF"/>
-                                <Setter TargetName="Bd" Property="RenderTransform">
+                                <Setter TargetName="BgCircle" Property="Fill" Value="#48FFFFFF"/>
+                                <Setter TargetName="Root" Property="RenderTransform">
                                     <Setter.Value>
                                         <ScaleTransform ScaleX="0.88" ScaleY="0.88"/>
                                     </Setter.Value>
@@ -91,18 +139,24 @@
             </Setter>
         </Style>
 
+        <!-- Exact Full-Pill Button (Height=24, CornerRadius=12 => flat top/bottom edges, circular ends) -->
         <Style x:Key="PillBadgeButton" TargetType="Button">
-            <Setter Property="Background" Value="#18FFFFFF"/>
-            <Setter Property="BorderBrush" Value="#1EFFFFFF"/>
+            <Setter Property="Height" Value="24"/>
+            <Setter Property="Background" Value="#16FFFFFF"/>
+            <Setter Property="BorderBrush" Value="#22FFFFFF"/>
             <Setter Property="BorderThickness" Value="0.75"/>
-            <Setter Property="Foreground" Value="#E6FFFFFF"/>
+            <Setter Property="Foreground" Value="#D6FFFFFF"/>
+            <Setter Property="FontFamily" Value="{StaticResource AppFont}"/>
+            <Setter Property="FontSize" Value="10.5"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Focusable" Value="False"/>
-            <Setter Property="Padding" Value="10,4"/>
+            <Setter Property="Padding" Value="11,0"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
                         <Border x:Name="Bd"
+                                Height="{TemplateBinding Height}"
                                 Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}"
@@ -113,10 +167,10 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#30FFFFFF"/>
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.88"/>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#44FFFFFF"/>
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.74"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -124,8 +178,155 @@
             </Setter>
         </Style>
 
-        <!-- Apple Liquid Glass Full-Pill Capsule Tab Button -->
+        <!-- Compact Mini Pill Button (Height=20, CornerRadius=10 => for 1/2 session switcher) -->
+        <Style x:Key="MiniPillButton" TargetType="Button">
+            <Setter Property="Height" Value="20"/>
+            <Setter Property="Background" Value="#1CFFFFFF"/>
+            <Setter Property="BorderBrush" Value="#26FFFFFF"/>
+            <Setter Property="BorderThickness" Value="0.75"/>
+            <Setter Property="Foreground" Value="#E6FFFFFF"/>
+            <Setter Property="FontFamily" Value="{StaticResource AppFont}"/>
+            <Setter Property="FontSize" Value="9.5"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Padding" Value="8,0"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd"
+                                Height="{TemplateBinding Height}"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="10"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center"
+                                              VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#30FFFFFF"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#42FFFFFF"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Apple Blue Translucent Accent Pill (Height=24, CornerRadius=12 => Tab 1 '+ Thêm') -->
+        <Style x:Key="BlueAccentPillButton" TargetType="Button">
+            <Setter Property="Height" Value="24"/>
+            <Setter Property="Background" Value="#3E0A84FF"/>
+            <Setter Property="BorderBrush" Value="#800A84FF"/>
+            <Setter Property="BorderThickness" Value="0.8"/>
+            <Setter Property="Foreground" Value="#FF64D2FF"/>
+            <Setter Property="FontFamily" Value="{StaticResource AppFont}"/>
+            <Setter Property="FontSize" Value="10.5"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Padding" Value="11,0"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd"
+                                Height="{TemplateBinding Height}"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="12"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center"
+                                              VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#5C0A84FF"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#750A84FF"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Full-Width Left-Aligned Glass Row Button (Height=26, CornerRadius=9 => Tab 3 Clipboard History) -->
+        <Style x:Key="ClipboardRowButton" TargetType="Button">
+            <Setter Property="Height" Value="26"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="HorizontalContentAlignment" Value="Left"/>
+            <Setter Property="Background" Value="#14FFFFFF"/>
+            <Setter Property="BorderBrush" Value="#1EFFFFFF"/>
+            <Setter Property="BorderThickness" Value="0.75"/>
+            <Setter Property="Foreground" Value="#E6FFFFFF"/>
+            <Setter Property="FontFamily" Value="{StaticResource AppFont}"/>
+            <Setter Property="FontSize" Value="10"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Padding" Value="9,0"/>
+            <Setter Property="Margin" Value="0,0,0,5"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd"
+                                Height="{TemplateBinding Height}"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="9"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                              VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.88"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.72"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Subtle Text Link Button (Tab 3 red 'Xóa') -->
+        <Style x:Key="TextLinkButton" TargetType="Button">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="#FFFF453A"/>
+            <Setter Property="FontFamily" Value="{StaticResource AppFont}"/>
+            <Setter Property="FontSize" Value="9.5"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Padding" Value="4,1"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="5" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#24FF453A"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Apple Liquid Glass Full-Pill Capsule Tab Button (Height=22, CornerRadius=11 => 100% straight horizontal edges) -->
         <Style x:Key="IslandTabButton" TargetType="Button">
+            <Setter Property="Height" Value="22"/>
+            <Setter Property="Margin" Value="1,0"/>
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderBrush" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="0.75"/>
@@ -135,11 +336,12 @@
             <Setter Property="FontFamily" Value="{StaticResource AppFont}"/>
             <Setter Property="FontSize" Value="10.5"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Padding" Value="10.5,3.5"/>
+            <Setter Property="Padding" Value="11,0"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
                         <Border x:Name="Bd"
+                                Height="{TemplateBinding Height}"
                                 Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}"
@@ -159,7 +361,7 @@
             </Setter>
         </Style>
 
-        <!-- Authentic iOS / macOS Sequoia Animated Pill Toggle Switch -->
+        <!-- Authentic iOS / macOS Sequoia Pill Toggle Switch (42x23, Thumb 19x19) -->
         <Style x:Key="AppleToggleSwitch" TargetType="CheckBox">
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Foreground" Value="#E8FFFFFF"/>
@@ -185,9 +387,9 @@
                                     Width="42"
                                     Height="23"
                                     CornerRadius="11.5"
-                                    Background="#28FFFFFF"
-                                    BorderBrush="#24FFFFFF"
-                                    BorderThickness="0.8"
+                                    Background="#30FFFFFF"
+                                    BorderBrush="#1AFFFFFF"
+                                    BorderThickness="0.6"
                                     VerticalAlignment="Center">
                                 <Border x:Name="Thumb"
                                         Width="19"
@@ -201,7 +403,7 @@
                                         <TranslateTransform x:Name="ThumbX" X="0"/>
                                     </Border.RenderTransform>
                                     <Border.Effect>
-                                        <DropShadowEffect Color="#000000" Opacity="0.35" BlurRadius="5" ShadowDepth="1.5" Direction="270"/>
+                                        <DropShadowEffect Color="#000000" Opacity="0.32" BlurRadius="4" ShadowDepth="1.2" Direction="270"/>
                                     </Border.Effect>
                                 </Border>
                             </Border>
@@ -209,10 +411,10 @@
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsChecked" Value="True">
                                 <Setter TargetName="Track" Property="Background" Value="#FF30D158"/>
-                                <Setter TargetName="Track" Property="BorderBrush" Value="#40FFFFFF"/>
+                                <Setter TargetName="Track" Property="BorderBrush" Value="Transparent"/>
                                 <Setter TargetName="Thumb" Property="RenderTransform">
                                     <Setter.Value>
-                                        <TranslateTransform X="18.5"/>
+                                        <TranslateTransform X="18.8"/>
                                     </Setter.Value>
                                 </Setter>
                             </Trigger>
@@ -225,22 +427,22 @@
             </Setter>
         </Style>
 
-        <!-- Slim macOS Sequoia Apple Slider -->
+        <!-- Slim macOS Sequoia Apple Slider (4px track, 15x15 crisp white thumb) -->
         <Style x:Key="AppleSlider" TargetType="Slider">
-            <Setter Property="Height" Value="20"/>
+            <Setter Property="Height" Value="22"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="IsMoveToPointEnabled" Value="True"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Slider">
-                        <Grid VerticalAlignment="Center">
-                            <Border Height="4" CornerRadius="2" Background="#24FFFFFF" VerticalAlignment="Center"/>
+                        <Grid VerticalAlignment="Center" Height="22">
+                            <Border Height="4" CornerRadius="2" Background="#24FFFFFF" VerticalAlignment="Center" Margin="2,0"/>
                             <Track x:Name="PART_Track" VerticalAlignment="Center">
                                 <Track.DecreaseRepeatButton>
                                     <RepeatButton Command="Slider.DecreaseLarge" Focusable="False">
                                         <RepeatButton.Template>
                                             <ControlTemplate TargetType="RepeatButton">
-                                                <Border Height="4" CornerRadius="2,0,0,2" Background="#FF0A84FF" VerticalAlignment="Center"/>
+                                                <Border Height="4" CornerRadius="2,0,0,2" Background="#FF0A84FF" VerticalAlignment="Center" Margin="2,0,-6,0"/>
                                             </ControlTemplate>
                                         </RepeatButton.Template>
                                     </RepeatButton>
@@ -249,7 +451,7 @@
                                     <RepeatButton Command="Slider.IncreaseLarge" Focusable="False">
                                         <RepeatButton.Template>
                                             <ControlTemplate TargetType="RepeatButton">
-                                                <Border Height="4" Background="Transparent"/>
+                                                <Border Height="4" Background="Transparent" VerticalAlignment="Center"/>
                                             </ControlTemplate>
                                         </RepeatButton.Template>
                                     </RepeatButton>
@@ -258,9 +460,9 @@
                                     <Thumb Width="15" Height="15" Focusable="False">
                                         <Thumb.Template>
                                             <ControlTemplate TargetType="Thumb">
-                                                <Ellipse Width="15" Height="15" Fill="#FFFFFFFF" Stroke="#24000000" StrokeThickness="0.5">
+                                                <Ellipse Width="15" Height="15" Fill="#FFFFFFFF" Stroke="#1C000000" StrokeThickness="0.5">
                                                     <Ellipse.Effect>
-                                                        <DropShadowEffect Color="#000000" Opacity="0.45" BlurRadius="5" ShadowDepth="1.5" Direction="270"/>
+                                                        <DropShadowEffect Color="#000000" Opacity="0.40" BlurRadius="4" ShadowDepth="1.2" Direction="270"/>
                                                     </Ellipse.Effect>
                                                 </Ellipse>
                                             </ControlTemplate>
@@ -272,6 +474,93 @@
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
+        </Style>
+
+        <!-- Sleek macOS Sequoia Minimal Translucent ScrollBar (applies cleanly to Settings, Notes, Clipboard & File Shelf) -->
+        <Style TargetType="ScrollBar">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Width" Value="7"/>
+            <Setter Property="MinWidth" Value="7"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ScrollBar">
+                        <Grid Background="Transparent" Margin="1,4">
+                            <Track x:Name="PART_Track" IsDirectionReversed="True">
+                                <Track.DecreaseRepeatButton>
+                                    <RepeatButton Command="ScrollBar.PageUpCommand" Opacity="0" Focusable="False"/>
+                                </Track.DecreaseRepeatButton>
+                                <Track.Thumb>
+                                    <Thumb Focusable="False">
+                                        <Thumb.Template>
+                                            <ControlTemplate TargetType="Thumb">
+                                                <Border x:Name="ThumbBd"
+                                                        Background="#34FFFFFF"
+                                                        CornerRadius="2.5"
+                                                        Width="5"
+                                                        HorizontalAlignment="Center"/>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="ThumbBd" Property="Background" Value="#5CFFFFFF"/>
+                                                    </Trigger>
+                                                    <Trigger Property="IsDragging" Value="True">
+                                                        <Setter TargetName="ThumbBd" Property="Background" Value="#82FFFFFF"/>
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Thumb.Template>
+                                    </Thumb>
+                                </Track.Thumb>
+                                <Track.IncreaseRepeatButton>
+                                    <RepeatButton Command="ScrollBar.PageDownCommand" Opacity="0" Focusable="False"/>
+                                </Track.IncreaseRepeatButton>
+                            </Track>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="Orientation" Value="Horizontal">
+                    <Setter Property="Width" Value="Auto"/>
+                    <Setter Property="MinWidth" Value="0"/>
+                    <Setter Property="Height" Value="7"/>
+                    <Setter Property="MinHeight" Value="7"/>
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="ScrollBar">
+                                <Grid Background="Transparent" Margin="4,1">
+                                    <Track x:Name="PART_Track" IsDirectionReversed="False">
+                                        <Track.DecreaseRepeatButton>
+                                            <RepeatButton Command="ScrollBar.PageLeftCommand" Opacity="0" Focusable="False"/>
+                                        </Track.DecreaseRepeatButton>
+                                        <Track.Thumb>
+                                            <Thumb Focusable="False">
+                                                <Thumb.Template>
+                                                    <ControlTemplate TargetType="Thumb">
+                                                        <Border x:Name="ThumbBd"
+                                                                Background="#34FFFFFF"
+                                                                CornerRadius="2.5"
+                                                                Height="5"
+                                                                VerticalAlignment="Center"/>
+                                                        <ControlTemplate.Triggers>
+                                                            <Trigger Property="IsMouseOver" Value="True">
+                                                                <Setter TargetName="ThumbBd" Property="Background" Value="#5CFFFFFF"/>
+                                                            </Trigger>
+                                                        </ControlTemplate.Triggers>
+                                                    </ControlTemplate>
+                                                </Thumb.Template>
+                                            </Thumb>
+                                        </Track.Thumb>
+                                        <Track.IncreaseRepeatButton>
+                                            <RepeatButton Command="ScrollBar.PageRightCommand" Opacity="0" Focusable="False"/>
+                                        </Track.IncreaseRepeatButton>
+                                    </Track>
+                                </Grid>
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
+                </Trigger>
+            </Style.Triggers>
         </Style>
     </Application.Resources>
 </Application>

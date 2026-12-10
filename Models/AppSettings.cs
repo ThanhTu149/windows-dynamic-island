@@ -7,16 +7,16 @@ public sealed class AppSettings
     public double CornerRadiusMax { get; set; } = 34.0;
     public double BackdropBlurRadius { get; set; } = 16.0;
     public double BackdropOpacity { get; set; } = 0.88;
-    public double BackdropDarkness { get; set; } = 0.56;
+    public double BackdropDarkness { get; set; } = 0.48;
     public bool LockPosition { get; set; } = false;
     public bool AutoHideOnFullscreen { get; set; } = false;
     public double? SavedLeft { get; set; }
     public double? SavedTop { get; set; }
 
-    // FFT Audio Visualizer & Border Style (v3.0 Aurora Glow)
+    // FFT Audio Visualizer & Border Style (v4.0 Apple Liquid Glass & Aurora AI)
     public string VisualizerStyle { get; set; } = "Mirror7"; // Bars5, Mirror7, Wave9
-    public string VisualizerColorMode { get; set; } = "Artwork"; // Artwork, Custom, Rainbow
-    public string CustomAccentHex { get; set; } = "#60A5FA";
+    public string VisualizerColorMode { get; set; } = "Rainbow"; // Artwork, Custom, Rainbow (Aurora Spectrum)
+    public string CustomAccentHex { get; set; } = "#0A84FF";
     public double VisualizerSensitivity { get; set; } = 1.15;
     public string BorderStyle { get; set; } = "Aurora"; // Aurora, BassGlow, Minimal
     public bool BassGlowBorder { get; set; } = true;

@@ -22,12 +22,12 @@
         PreviewDrop="Window_PreviewDrop">
 
     <Grid Background="Transparent" VerticalAlignment="Top" HorizontalAlignment="Center" Margin="0,5,0,0">
-        <!-- Main Morphing Dynamic Island Pill / Card (Pure OLED #020203 + Directional Liquid Glass Rim) -->
+        <!-- Main Morphing Dynamic Island Pill / Card (Pure OLED #000000 + Directional Liquid Glass Rim) -->
         <Border x:Name="IslandShell"
-                Width="212"
+                Width="232"
                 Height="34"
                 CornerRadius="17"
-                Background="#020203"
+                Background="#000000"
                 BorderBrush="#38FFFFFF"
                 BorderThickness="1.25"
                 HorizontalAlignment="Center"
@@ -41,7 +41,7 @@
 
             <Grid x:Name="IslandContentGrid">
                 <Grid.Clip>
-                    <RectangleGeometry x:Name="IslandClipGeometry" Rect="0,0,210,32" RadiusX="16" RadiusY="16"/>
+                    <RectangleGeometry x:Name="IslandClipGeometry" Rect="0,0,230,32" RadiusX="16" RadiusY="16"/>
                 </Grid.Clip>
 
                 <!-- Full-Bleed Blurred Video / Album-Art / Animated Furina MP4 Backdrop -->
@@ -90,9 +90,9 @@
                     <Border x:Name="BackdropScrimBorder">
                         <Border.Background>
                             <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                <GradientStop x:Name="ScrimStopTop" Color="#72090A0E" Offset="0"/>
-                                <GradientStop x:Name="ScrimStopMid" Color="#9E08090D" Offset="0.55"/>
-                                <GradientStop x:Name="ScrimStopBot" Color="#C607080B" Offset="1"/>
+                                <GradientStop x:Name="ScrimStopTop" Color="#68090A0E" Offset="0"/>
+                                <GradientStop x:Name="ScrimStopMid" Color="#9208090D" Offset="0.55"/>
+                                <GradientStop x:Name="ScrimStopBot" Color="#BD07080B" Offset="1"/>
                             </LinearGradientBrush>
                         </Border.Background>
                     </Border>
@@ -105,8 +105,8 @@
                 <Border x:Name="AmbientGlowLayer" Opacity="0" IsHitTestVisible="False">
                     <Border.Background>
                         <RadialGradientBrush Center="0.22,0.28" GradientOrigin="0.22,0.28" RadiusX="0.85" RadiusY="0.95">
-                            <GradientStop x:Name="GlowColorStop" Color="#4460A5FA" Offset="0"/>
-                            <GradientStop Color="#00020203" Offset="1"/>
+                            <GradientStop x:Name="GlowColorStop" Color="#440A84FF" Offset="0"/>
+                            <GradientStop Color="#00000000" Offset="1"/>
                         </RadialGradientBrush>
                     </Border.Background>
                 </Border>
@@ -115,13 +115,13 @@
                 <Border Height="22" VerticalAlignment="Top" IsHitTestVisible="False">
                     <Border.Background>
                         <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                            <GradientStop Color="#1BFFFFFF" Offset="0"/>
+                            <GradientStop Color="#16FFFFFF" Offset="0"/>
                             <GradientStop Color="#00FFFFFF" Offset="1"/>
                         </LinearGradientBrush>
                     </Border.Background>
                 </Border>
 
-                <!-- ================= STATE 1: IDLE PILL ================= -->
+                <!-- ================= STATE 1: IDLE PILL (232x34) ================= -->
                 <Grid x:Name="IdlePillView" Visibility="Visible" Margin="13,0">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto"/>
@@ -130,40 +130,55 @@
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
 
-                    <Ellipse x:Name="IdleStatusDot" Grid.Column="0" Width="6" Height="6" Fill="#5AE6A6"
+                    <Ellipse x:Name="IdleStatusDot" Grid.Column="0" Width="6" Height="6" Fill="#FF30D158"
                              VerticalAlignment="Center" Margin="0,0,7,0"/>
 
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                        <TextBlock x:Name="IdleClockText" Text="21:00" Foreground="#F5FFFFFF"
+                        <TextBlock x:Name="IdleClockText" Text="15:05" Foreground="#F5FFFFFF"
                                    FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                        <TextBlock x:Name="IdleWeatherText" Text="" Foreground="#B893C5FD"
-                                   FontSize="11" FontWeight="Medium" VerticalAlignment="Center" Margin="7,0,0,0"
-                                   Visibility="Collapsed"/>
+                        <StackPanel x:Name="IdleWeatherPanel" Orientation="Horizontal" VerticalAlignment="Center"
+                                    Margin="7,0,0,0" Visibility="Collapsed">
+                            <TextBlock x:Name="IdleWeatherIcon" Text="☁" Foreground="#F2FFFFFF"
+                                       FontSize="11" VerticalAlignment="Center" Margin="0,0,3,0"/>
+                            <TextBlock x:Name="IdleWeatherText" Text="29°" Foreground="#E664D2FF"
+                                       FontSize="11" FontWeight="Medium" VerticalAlignment="Center"/>
+                        </StackPanel>
                     </StackPanel>
 
-                    <!-- Live Pomodoro mini badge -->
+                    <!-- Live Pomodoro Amber Ring Mini Badge (Height=20, CornerRadius=10) -->
                     <Border x:Name="IdlePomodoroBadge" Grid.Column="2" Visibility="Collapsed"
-                            Background="#30FB7185" CornerRadius="8" Padding="6,1"
-                            HorizontalAlignment="Center" VerticalAlignment="Center" Margin="6,0">
-                        <TextBlock x:Name="IdlePomodoroText" Text="25:00" Foreground="#FFFDA4AF"
-                                   FontSize="10.5" FontWeight="SemiBold"/>
+                            Height="20" CornerRadius="10"
+                            Background="#2EFF9F0A" BorderBrush="#66FF9F0A" BorderThickness="0.8"
+                            Padding="7,0" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="6,0">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Grid Width="10" Height="10" VerticalAlignment="Center" Margin="0,0,4,0">
+                                <Ellipse x:Name="IdlePomoRingTrack" Stroke="#45FF9F0A" StrokeThickness="1.7"/>
+                                <Path x:Name="IdlePomoRingArc" Stroke="#FFFF9F0A" StrokeThickness="1.7"
+                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                            </Grid>
+                            <TextBlock x:Name="IdlePomodoroText" Text="24:15" Foreground="#FFFF9F0A"
+                                       FontSize="10" FontWeight="Bold" VerticalAlignment="Center"/>
+                        </StackPanel>
                     </Border>
 
-                    <!-- Battery on right -->
+                    <!-- Authentic iOS Battery Pill on right (24x12) -->
                     <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right">
-                        <TextBlock x:Name="IdleBatteryText" Text="100%" Foreground="#B8FFFFFF"
-                                   FontSize="11" FontWeight="Medium" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                        <TextBlock x:Name="IdleBatteryText" Text="96%" Foreground="#C8FFFFFF"
+                                   FontSize="11" FontWeight="Medium" VerticalAlignment="Center" Margin="0,0,6,0"/>
                         <StackPanel x:Name="IdleBatteryIconPanel" Orientation="Horizontal" VerticalAlignment="Center">
-                            <Border Width="18" Height="9.5" CornerRadius="2.5" BorderBrush="#88FFFFFF" BorderThickness="1.1" Padding="1.2">
-                                <Border x:Name="IdleBatteryFill" Background="#E6FFFFFF" CornerRadius="1.2" HorizontalAlignment="Left" Width="13"/>
+                            <Border x:Name="IdleBatteryBody" Width="24" Height="12" CornerRadius="3.5"
+                                    Background="#2830D158" BorderBrush="#B830D158" BorderThickness="1.2" Padding="1.6">
+                                <Border x:Name="IdleBatteryFill" Background="#FF30D158" CornerRadius="1.8"
+                                        HorizontalAlignment="Left" Width="17"/>
                             </Border>
-                            <Border Width="1.6" Height="4" CornerRadius="0,1,1,0" Background="#88FFFFFF" Margin="1,0,0,0" VerticalAlignment="Center"/>
+                            <Border x:Name="IdleBatteryNub" Width="2" Height="4.5" CornerRadius="0,1.2,1.2,0"
+                                    Background="#B830D158" Margin="1.2,0,0,0" VerticalAlignment="Center"/>
                         </StackPanel>
                     </StackPanel>
                 </Grid>
 
-                <!-- ================= STATE 2: COMPACT AUDIO PILL ================= -->
-                <Grid x:Name="CompactAudioView" Visibility="Collapsed" Margin="9,0,12,0">
+                <!-- ================= STATE 2: COMPACT AUDIO PILL (296x36 / 322x36) ================= -->
+                <Grid x:Name="CompactAudioView" Visibility="Collapsed" Margin="8,0,12,0">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="*"/>
@@ -187,8 +202,9 @@
                             <Border x:Name="CompactArtFallback">
                                 <Border.Background>
                                     <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                        <GradientStop Color="#FF38BDF8" Offset="0"/>
-                                        <GradientStop Color="#FF8B5CF6" Offset="1"/>
+                                        <GradientStop Color="#FFFA5985" Offset="0"/>
+                                        <GradientStop Color="#FF8C47E0" Offset="0.5"/>
+                                        <GradientStop Color="#FF24A6FA" Offset="1"/>
                                     </LinearGradientBrush>
                                 </Border.Background>
                                 <TextBlock Text="♪" Foreground="White" FontSize="12" FontWeight="Bold"
@@ -202,24 +218,33 @@
                                Foreground="#F5FFFFFF" FontSize="11.5" FontWeight="SemiBold"
                                TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="9,0,8,0"/>
 
+                    <!-- Live Focus Ring Mini Badge in Compact Audio Pill -->
                     <Border x:Name="CompactPomodoroBadge" Grid.Column="2" Visibility="Collapsed"
-                            Background="#30FB7185" CornerRadius="7" Padding="5,1"
-                            VerticalAlignment="Center" Margin="0,0,8,0">
-                        <TextBlock x:Name="CompactPomodoroText" Text="25:00" Foreground="#FFFDA4AF"
-                                   FontSize="10" FontWeight="SemiBold"/>
+                            Height="20" CornerRadius="10"
+                            Background="#2EFF9F0A" BorderBrush="#66FF9F0A" BorderThickness="0.8"
+                            Padding="7,0" VerticalAlignment="Center" Margin="0,0,8,0">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Grid Width="10" Height="10" VerticalAlignment="Center" Margin="0,0,4,0">
+                                <Ellipse x:Name="CompactPomoRingTrack" Stroke="#45FF9F0A" StrokeThickness="1.7"/>
+                                <Path x:Name="CompactPomoRingArc" Stroke="#FFFF9F0A" StrokeThickness="1.7"
+                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                            </Grid>
+                            <TextBlock x:Name="CompactPomodoroText" Text="24:15" Foreground="#FFFF9F0A"
+                                       FontSize="10" FontWeight="Bold" VerticalAlignment="Center"/>
+                        </StackPanel>
                     </Border>
 
                     <StackPanel x:Name="CompactEqPanel" Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center" Height="16"/>
                 </Grid>
 
-                <!-- ================= VOLUME HUD OVERLAY (ON SCROLL OR KEYBOARD KEYS) ================= -->
-                <Grid x:Name="VolumeHudView" Visibility="Collapsed" Margin="13,0">
+                <!-- ================= VOLUME HUD OVERLAY (252x36) ================= -->
+                <Grid x:Name="VolumeHudView" Visibility="Collapsed" Margin="14,0">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
-                    <Viewbox Grid.Column="0" Width="15" Height="15" VerticalAlignment="Center" Margin="0,0,8,0">
+                    <Viewbox Grid.Column="0" Width="15" Height="15" VerticalAlignment="Center" Margin="0,0,10,0">
                         <Canvas Width="24" Height="24">
                             <Path Fill="#F2FFFFFF" Data="M 3.5,9.5 L 6.8,9.5 C 7.2,9.5 7.6,9.3 7.9,9.0 L 11.7,5.4 C 12.4,4.8 13.5,5.3 13.5,6.2 L 13.5,17.8 C 13.5,18.7 12.4,19.2 11.7,18.6 L 7.9,15.0 C 7.6,14.7 7.2,14.5 6.8,14.5 L 3.5,14.5 C 2.7,14.5 2.0,13.8 2.0,13.0 L 2.0,11.0 C 2.0,10.2 2.7,9.5 3.5,9.5 Z"/>
                             <Path x:Name="HudVolWave1" Stroke="#F2FFFFFF" StrokeThickness="1.9" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M 16.4,8.6 A 4.8,4.8 0 0 1 16.4,15.4"/>
@@ -227,58 +252,71 @@
                             <Path x:Name="HudVolMuteX" Stroke="#F2FFFFFF" StrokeThickness="2.0" StrokeStartLineCap="Round" Visibility="Collapsed" Data="M 16.5,9.2 L 21.8,14.5 M 21.8,9.2 L 16.5,14.5"/>
                         </Canvas>
                     </Viewbox>
-                    <Border Grid.Column="1" Height="5" CornerRadius="2.5" Background="#30FFFFFF" VerticalAlignment="Center">
-                        <Border x:Name="VolumeHudFill" Height="5" CornerRadius="2.5" Background="#FFFFFFFF" HorizontalAlignment="Left" Width="40"/>
+                    <Border x:Name="VolumeHudTrack" Grid.Column="1" Height="6" CornerRadius="3" Background="#26FFFFFF" VerticalAlignment="Center">
+                        <Border x:Name="VolumeHudFill" Height="6" CornerRadius="3" Background="#FFFFFFFF" HorizontalAlignment="Left" Width="90"/>
                     </Border>
-                    <TextBlock x:Name="VolumeHudPercent" Grid.Column="2" Text="65%" FontSize="11" FontWeight="SemiBold"
-                               Foreground="#E8FFFFFF" VerticalAlignment="Center" Margin="8,0,0,0" Width="32" TextAlignment="Right"/>
+                    <TextBlock x:Name="VolumeHudPercent" Grid.Column="2" Text="68%" FontSize="11.5" FontWeight="SemiBold"
+                               Foreground="#E8FFFFFF" VerticalAlignment="Center" Margin="10,0,0,0" Width="34" TextAlignment="Right"/>
                 </Grid>
 
-                <!-- ================= SYSTEM LIVE ACTIVITY HUD (CHARGING RING / LOW BATTERY / ALERTS) ================= -->
-                <Grid x:Name="SystemHudView" Visibility="Collapsed" Margin="13,0">
+                <!-- ================= SYSTEM LIVE ACTIVITY HUD (CHARGING RING + BOLT / LOW BATTERY) ================= -->
+                <Grid x:Name="SystemHudView" Visibility="Collapsed" Margin="14,0">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
-                    <Grid Grid.Column="0" Width="18" Height="18" VerticalAlignment="Center" Margin="0,0,8,0">
-                        <Ellipse x:Name="SystemHudRingBg" Stroke="#4530D158" StrokeThickness="2"/>
-                        <Ellipse x:Name="SystemHudDot" Width="8" Height="8" Fill="#FF30D158" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    <Grid Grid.Column="0" Width="18" Height="18" VerticalAlignment="Center" Margin="0,0,9,0">
+                        <Ellipse x:Name="SystemHudRingBg" Stroke="#3A30D158" StrokeThickness="2.1"/>
+                        <Path x:Name="SystemHudRingArc" Stroke="#FF30D158" StrokeThickness="2.1"
+                              StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                        <!-- Crisp Apple Charging Lightning Bolt -->
+                        <Viewbox x:Name="SystemHudBolt" Width="9.5" Height="9.5" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Visible">
+                            <Canvas Width="24" Height="24">
+                                <Path x:Name="SystemHudBoltPath" Fill="#FF30D158"
+                                      Data="M 13.4,2.2 L 4.8,13.6 L 11.4,13.6 L 10.6,21.8 L 19.2,10.4 L 12.6,10.4 Z"/>
+                            </Canvas>
+                        </Viewbox>
+                        <!-- Alert Dot for Low Battery / General Notifications -->
+                        <Ellipse x:Name="SystemHudDot" Width="6.5" Height="6.5" Fill="#FFFF453A"
+                                 HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
                     </Grid>
                     <TextBlock x:Name="SystemHudTitle" Grid.Column="1" Text="Đang sạc pin"
                                Foreground="#F6FFFFFF" FontSize="11.5" FontWeight="SemiBold"
                                TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                     <TextBlock x:Name="SystemHudValue" Grid.Column="2" Text="96%"
-                               Foreground="#FF30D158" FontSize="11.5" FontWeight="Bold"
+                               Foreground="#FF30D158" FontSize="12" FontWeight="Bold"
                                VerticalAlignment="Center" Margin="8,0,0,0"/>
                 </Grid>
 
-                <!-- ================= STATE 3: UNIFIED 5-TAB EXPANDED CARD ================= -->
+                <!-- ================= STATE 3: UNIFIED 5-TAB EXPANDED CARD (464x234) ================= -->
                 <Grid x:Name="ExpandedShellView" Visibility="Collapsed" Margin="18,12,18,13">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
 
-                    <!-- Top Capsule Navigation Bar (5 Tabs) + Settings Gear -->
+                    <!-- Top Capsule Navigation Bar (Mathematically Centered: 26px Left | * Center | 26px Gear) -->
                     <Grid Grid.Row="0" Margin="0,0,0,10">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="26"/>
                             <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="26"/>
                         </Grid.ColumnDefinitions>
 
                         <Viewbox x:Name="LockIndicatorIcon" Grid.Column="0" Width="12" Height="12"
-                                 VerticalAlignment="Center" Visibility="Collapsed" ToolTip="Đã khóa vị trí">
+                                 HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" ToolTip="Đã khóa vị trí">
                             <Canvas Width="24" Height="24">
                                 <Path Fill="#88FFFFFF" Data="M 7,10 L 7,7 C 7,4.2 9.2,2 12,2 C 14.8,2 17,4.2 17,7 L 17,10 L 18,10 C 19.1,10 20,10.9 20,12 L 20,20 C 20,21.1 19.1,22 18,22 L 6,22 C 4.9,22 4,21.1 4,20 L 4,12 C 4,10.9 4.9,10 6,10 Z M 9,10 L 15,10 L 15,7 C 15,5.3 13.7,4 12,4 C 10.3,4 9,5.3 9,7 Z"/>
                             </Canvas>
                         </Viewbox>
 
-                        <Border x:Name="TabNavCapsule" Grid.Column="1" HorizontalAlignment="Center"
-                                Background="#14FFFFFF" BorderBrush="#1EFFFFFF" BorderThickness="0.75"
-                                CornerRadius="14" Padding="3,2.5">
-                            <StackPanel Orientation="Horizontal">
+                        <!-- Exact Full-Pill Capsule: Height=28, CornerRadius=14 => 100% flat top/bottom edges -->
+                        <Border x:Name="TabNavCapsule" Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                Height="28" CornerRadius="14"
+                                Background="#12FFFFFF" BorderBrush="#22FFFFFF" BorderThickness="0.75"
+                                Padding="3,2">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                 <Button x:Name="TabMusicBtn" Style="{StaticResource IslandTabButton}" Content="Nhạc" PreviewMouseLeftButtonDown="TabButton_MouseDown" Tag="0"/>
                                 <Button x:Name="TabShelfBtn" Style="{StaticResource IslandTabButton}" Content="File" PreviewMouseLeftButtonDown="TabButton_MouseDown" Tag="1"/>
                                 <Button x:Name="TabPomodoroBtn" Style="{StaticResource IslandTabButton}" Content="Học" PreviewMouseLeftButtonDown="TabButton_MouseDown" Tag="2"/>
@@ -288,7 +326,8 @@
                         </Border>
 
                         <Button x:Name="SettingsGearBtn" Grid.Column="2" Style="{StaticResource IslandIconButton}"
-                                Width="26" Height="26" Background="#12FFFFFF" PreviewMouseLeftButtonDown="SettingsGearBtn_MouseDown" ToolTip="Cài đặt giao diện &amp; tùy biến">
+                                Width="26" Height="26" Background="#12FFFFFF" BorderBrush="#1CFFFFFF" BorderThickness="0.75"
+                                PreviewMouseLeftButtonDown="SettingsGearBtn_MouseDown" ToolTip="Cài đặt giao diện &amp; tùy biến">
                             <Viewbox Width="13" Height="13">
                                 <Canvas Width="24" Height="24">
                                     <Path Fill="#C2FFFFFF" Data="M 19.14,12.94 C 19.18,12.64 19.2,12.33 19.2,12 C 19.2,11.67 19.18,11.36 19.14,11.06 L 21.17,9.48 C 21.35,9.34 21.4,9.07 21.28,8.86 L 19.36,5.54 C 19.24,5.33 18.98,5.25 18.77,5.33 L 16.38,6.29 C 15.88,5.91 15.35,5.59 14.76,5.35 L 14.4,2.81 C 14.36,2.58 14.16,2.4 13.92,2.4 L 10.08,2.4 C 9.84,2.4 9.65,2.58 9.61,2.81 L 9.25,5.35 C 8.66,5.59 8.12,5.92 7.63,6.29 L 5.24,5.33 C 5.02,5.25 4.77,5.33 4.65,5.54 L 2.73,8.86 C 2.61,9.08 2.66,9.34 2.84,9.48 L 4.87,11.06 C 4.83,11.36 4.8,11.68 4.8,12 C 4.8,12.32 4.82,12.64 4.87,12.94 L 2.84,14.52 C 2.66,14.66 2.61,14.93 2.73,15.14 L 4.65,18.46 C 4.77,18.67 5.03,18.75 5.24,18.67 L 7.63,17.71 C 8.13,18.09 8.66,18.41 9.25,18.65 L 9.61,21.19 C 9.65,21.42 9.84,21.6 10.08,21.6 L 13.92,21.6 C 14.16,21.6 14.36,21.42 14.39,21.19 L 14.75,18.65 C 15.34,18.41 15.88,18.08 16.37,17.71 L 18.76,18.67 C 18.98,18.75 19.23,18.67 19.35,18.46 L 21.27,15.14 C 21.39,14.92 21.34,14.66 21.16,14.52 Z M 12,15.6 C 10.01,15.6 8.4,13.99 8.4,12 C 8.4,10.01 10.01,8.4 12,8.4 C 13.99,8.4 15.6,10.01 15.6,12 C 15.6,13.99 13.99,15.6 12,15.6 Z"/>
@@ -306,7 +345,7 @@
                             <RowDefinition Height="*"/>
                         </Grid.RowDefinitions>
 
-                        <!-- Row 0: Album Art + Info + Equalizer/Session Switcher -->
+                        <!-- Row 0: Album Art (56x56, r=15) + Info + 7-Bar Waveform / Session Switcher -->
                         <Grid Grid.Row="0">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
@@ -314,9 +353,9 @@
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
 
-                            <Border x:Name="ExpandedArtContainer" Grid.Column="0" Width="56" Height="56" CornerRadius="14"
+                            <Border x:Name="ExpandedArtContainer" Grid.Column="0" Width="56" Height="56" CornerRadius="15"
                                     VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5"
-                                    BorderBrush="#38FFFFFF" BorderThickness="1">
+                                    BorderBrush="#48FFFFFF" BorderThickness="1">
                                 <Border.RenderTransform>
                                     <TransformGroup>
                                         <ScaleTransform x:Name="ExpandedArtScale" ScaleX="1" ScaleY="1"/>
@@ -324,15 +363,19 @@
                                         <TranslateTransform x:Name="ExpandedArtTranslate" X="0" Y="0"/>
                                     </TransformGroup>
                                 </Border.RenderTransform>
+                                <Border.Effect>
+                                    <DropShadowEffect Color="#000000" Opacity="0.45" BlurRadius="12" ShadowDepth="4" Direction="270"/>
+                                </Border.Effect>
                                 <Grid>
                                     <Grid.Clip>
-                                        <RectangleGeometry Rect="0,0,54,54" RadiusX="13" RadiusY="13"/>
+                                        <RectangleGeometry Rect="0,0,54,54" RadiusX="14" RadiusY="14"/>
                                     </Grid.Clip>
                                     <Border x:Name="ExpandedArtFallback">
                                         <Border.Background>
                                             <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                                <GradientStop Color="#FF38BDF8" Offset="0"/>
-                                                <GradientStop Color="#FF8B5CF6" Offset="1"/>
+                                                <GradientStop Color="#FFFA5985" Offset="0"/>
+                                                <GradientStop Color="#FF8C47E0" Offset="0.5"/>
+                                                <GradientStop Color="#FF24A6FA" Offset="1"/>
                                             </LinearGradientBrush>
                                         </Border.Background>
                                         <TextBlock Text="♪" Foreground="White" FontSize="26" FontWeight="Bold"
@@ -344,30 +387,31 @@
 
                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="13,0,10,0">
                                 <TextBlock x:Name="ExpandedTitleText" Text="Song Title" Foreground="#FFFFFFFF"
-                                           FontSize="13.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                           FontSize="14" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
                                 <TextBlock x:Name="ExpandedArtistText" Text="Artist" Foreground="#A8FFFFFF"
                                            FontSize="11.5" FontWeight="Medium" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
                                 <StackPanel Orientation="Horizontal" Margin="0,4,0,0" VerticalAlignment="Center">
                                     <Ellipse x:Name="ExpandedSourceDot" Width="5.5" Height="5.5" Fill="#FFFF375F" VerticalAlignment="Center" Margin="0,0,5,0"/>
-                                    <TextBlock x:Name="ExpandedAppBadge" Text="Spotify" Foreground="#88FFFFFF"
+                                    <TextBlock x:Name="ExpandedAppBadge" Text="YouTube HD · Chrome" Foreground="#88FFFFFF"
                                                FontSize="10" FontWeight="Medium" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </StackPanel>
 
                             <StackPanel Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Top">
                                 <StackPanel x:Name="ExpandedEqPanel" Orientation="Horizontal" HorizontalAlignment="Right" Height="18" Margin="0,2,0,0"/>
-                                <Button x:Name="SessionSwitchButton" Style="{StaticResource PillBadgeButton}"
+                                <Button x:Name="SessionSwitchButton" Style="{StaticResource MiniPillButton}"
                                         Visibility="Collapsed" Margin="0,10,0,0" ToolTip="Đổi nguồn nhạc"
                                         Click="SessionSwitchButton_Click">
-                                    <TextBlock x:Name="SessionSwitchText" Text="1/2 ⇄" FontSize="10" FontWeight="SemiBold"/>
+                                    <TextBlock x:Name="SessionSwitchText" Text="1/2 ⇄" FontSize="9.5" FontWeight="SemiBold"/>
                                 </Button>
                             </StackPanel>
                         </Grid>
 
-                        <!-- Row 1: Floating Apple Music Sing Lyric Pill (clean full-pill + subtle sync nudge) -->
+                        <!-- Row 1: Floating Apple Music Sing Lyric Pill (Exact Height=26, CornerRadius=13) -->
                         <Border x:Name="LiveLyricBar" Grid.Row="1" Visibility="Collapsed"
-                                Background="#15FFFFFF" BorderBrush="#1CFFFFFF" BorderThickness="0.75"
-                                CornerRadius="13" Padding="6,3.5" Margin="0,8,0,0">
+                                Height="26" CornerRadius="13"
+                                Background="#16FFFFFF" BorderBrush="#22FFFFFF" BorderThickness="0.75"
+                                Padding="6,0" Margin="0,8,0,0">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
@@ -376,7 +420,7 @@
                                 </Grid.ColumnDefinitions>
 
                                 <Button x:Name="LyricNudgeBackBtn" Grid.Column="0" Style="{StaticResource IslandIconButton}"
-                                        Width="18" Height="18" Opacity="0.32" Tag="-0.5"
+                                        Width="18" Height="18" Opacity="0.38" Tag="-0.5"
                                         PreviewMouseLeftButtonDown="LyricNudgeBtn_MouseDown"
                                         ToolTip="Lùi lời -0.5s (nếu lời hiện sớm hơn ca sĩ)">
                                     <TextBlock Text="−" Foreground="#E6FFFFFF" FontSize="11" FontWeight="Bold" Margin="0,-1,0,0"/>
@@ -385,7 +429,7 @@
                                 <TextBlock x:Name="LiveLyricText"
                                            Grid.Column="1"
                                            Text="♪  • • •"
-                                           Foreground="#F6FFFFFF"
+                                           Foreground="#F5FFFFFF"
                                            FontSize="11.2"
                                            FontWeight="SemiBold"
                                            TextTrimming="CharacterEllipsis"
@@ -397,7 +441,7 @@
                                            ToolTip="Click để đưa độ lệch lời bài này về 0.0s"/>
 
                                 <Button x:Name="LyricNudgeFwdBtn" Grid.Column="2" Style="{StaticResource IslandIconButton}"
-                                        Width="18" Height="18" Opacity="0.32" Tag="0.5"
+                                        Width="18" Height="18" Opacity="0.38" Tag="0.5"
                                         PreviewMouseLeftButtonDown="LyricNudgeBtn_MouseDown"
                                         ToolTip="Đẩy lời +0.5s (nếu lời hiện trễ hơn ca sĩ)">
                                     <TextBlock Text="+" Foreground="#E6FFFFFF" FontSize="11" FontWeight="Bold" Margin="0,-1,0,0"/>
@@ -418,8 +462,8 @@
 
                             <Grid x:Name="SeekBarContainer" Grid.Column="1" Height="16" Background="Transparent"
                                   Cursor="Hand" VerticalAlignment="Center" MouseLeftButtonDown="SeekBarContainer_MouseLeftButtonDown">
-                                <Border Height="5" CornerRadius="2.5" Background="#28FFFFFF" VerticalAlignment="Center">
-                                    <Border x:Name="ProgressFillBar" Height="5" CornerRadius="2.5" Background="#F6FFFFFF"
+                                <Border Height="4.5" CornerRadius="2.25" Background="#26FFFFFF" VerticalAlignment="Center">
+                                    <Border x:Name="ProgressFillBar" Height="4.5" CornerRadius="2.25" Background="#F8FFFFFF"
                                             HorizontalAlignment="Left" Width="0"/>
                                 </Border>
                                 <Ellipse x:Name="SeekBarThumb" Width="10" Height="10" Fill="#FFFFFFFF"
@@ -437,7 +481,7 @@
                                        FontSize="10.5" FontWeight="Medium" VerticalAlignment="Center" Margin="9,0,0,0"/>
                         </Grid>
 
-                        <!-- Row 3: macOS Controls + Speaker -->
+                        <!-- Row 3: macOS Transport Controls + Speaker -->
                         <Grid Grid.Row="3" Margin="0,6,0,0" VerticalAlignment="Center">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
@@ -451,7 +495,7 @@
                             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Center">
                                 <Button x:Name="PrevButton" Style="{StaticResource IslandIconButton}"
                                         Width="36" Height="36" Margin="0,0,10,0" Click="PrevButton_Click" ToolTip="Bài trước">
-                                    <Viewbox Width="19" Height="14">
+                                    <Viewbox Width="18" Height="13">
                                         <Canvas Width="24" Height="24">
                                             <Path Fill="#EBFFFFFF"
                                                   Data="M 11.4,6.4 C 11.4,5.4 10.3,4.8 9.4,5.4 L 1.7,10.9 C 1.0,11.4 1.0,12.6 1.7,13.1 L 9.4,18.6 C 10.3,19.2 11.4,18.6 11.4,17.6 Z M 21.8,6.4 C 21.8,5.4 20.7,4.8 19.8,5.4 L 12.1,10.9 C 11.4,11.4 11.4,12.6 12.1,13.1 L 19.8,18.6 C 20.7,19.2 21.8,18.6 21.8,17.6 Z"/>
@@ -462,22 +506,22 @@
                                 <Button x:Name="PlayPauseButton" Style="{StaticResource PrimaryPlayButton}"
                                         Width="40" Height="40" Click="PlayPauseButton_Click" ToolTip="Phát / Tạm dừng">
                                     <Grid HorizontalAlignment="Center" VerticalAlignment="Center">
-                                        <Viewbox x:Name="PlayIconPath" Width="20" Height="20" Margin="2,0,0,0" Visibility="Collapsed">
+                                        <Viewbox x:Name="PlayIconPath" Width="19" Height="19" Margin="2,0,0,0" Visibility="Collapsed">
                                             <Canvas Width="24" Height="24">
                                                 <Path Fill="#FFFFFFFF"
                                                       Data="M 6.2,4.4 C 6.2,3.1 7.6,2.3 8.8,3.0 L 20.2,10.4 C 21.3,11.1 21.3,12.9 20.2,13.6 L 8.8,21.0 C 7.6,21.7 6.2,20.9 6.2,19.6 Z"/>
                                             </Canvas>
                                         </Viewbox>
                                         <StackPanel x:Name="PauseIconPath" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Visible">
-                                            <Border Width="5" Height="17" CornerRadius="2.5" Background="#FFFFFFFF"/>
-                                            <Border Width="5" Height="17" CornerRadius="2.5" Background="#FFFFFFFF" Margin="4.6,0,0,0"/>
+                                            <Border Width="4.5" Height="15.5" CornerRadius="2.25" Background="#FFFFFFFF"/>
+                                            <Border Width="4.5" Height="15.5" CornerRadius="2.25" Background="#FFFFFFFF" Margin="4,0,0,0"/>
                                         </StackPanel>
                                     </Grid>
                                 </Button>
 
                                 <Button x:Name="NextButton" Style="{StaticResource IslandIconButton}"
                                         Width="36" Height="36" Margin="10,0,0,0" Click="NextButton_Click" ToolTip="Bài tiếp">
-                                    <Viewbox Width="19" Height="14">
+                                    <Viewbox Width="18" Height="13">
                                         <Canvas Width="24" Height="24">
                                             <Path Fill="#EBFFFFFF"
                                                   Data="M 2.2,6.4 C 2.2,5.4 3.3,4.8 4.2,5.4 L 11.9,10.9 C 12.6,11.4 12.6,12.6 11.9,13.1 L 4.2,18.6 C 3.3,19.2 2.2,18.6 2.2,17.6 Z M 12.6,6.4 C 12.6,5.4 13.7,4.8 14.6,5.4 L 22.3,10.9 C 23.0,11.4 23.0,12.6 22.3,13.1 L 14.6,18.6 C 13.7,19.2 12.6,18.6 12.6,17.6 Z"/>
@@ -498,13 +542,13 @@
                                         </Canvas>
                                     </Viewbox>
                                 </Button>
-                                <TextBlock x:Name="MediaVolText" Text="65%" Foreground="#B5FFFFFF"
+                                <TextBlock x:Name="MediaVolText" Text="68%" Foreground="#B5FFFFFF"
                                            FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" Margin="2,0,0,0"/>
                             </StackPanel>
                         </Grid>
                     </Grid>
 
-                    <!-- ================= TAB 0B: EXPANDED IDLE HOME (FURINA VIDEO + WEATHER + GREETING) ================= -->
+                    <!-- ================= TAB 0B: EXPANDED IDLE HOME (LOCK-SCREEN CLOCK + WEATHER + iOS BATTERY) ================= -->
                     <Grid x:Name="ExpandedIdleContent" Grid.Row="1" Visibility="Collapsed">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="*"/>
@@ -517,38 +561,44 @@
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
                             <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                                <TextBlock x:Name="ExpandedGreetingText" Text="Chào DuDu ✨" Foreground="#E693C5FD"
-                                           FontSize="11.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                                <TextBlock x:Name="ExpandedClockText" Text="21:00" Foreground="#FFFFFFFF"
-                                           FontSize="30" FontWeight="Bold" Margin="0,-1,0,0"/>
-                                <TextBlock x:Name="ExpandedDateText" Text="Thứ 4, 09/12/2026" Foreground="#B5FFFFFF"
-                                           FontSize="11" FontWeight="Medium"/>
+                                <TextBlock x:Name="ExpandedGreetingText" Text="你好！哥哥 ✨" Foreground="#F264D2FF"
+                                           FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock x:Name="ExpandedClockText" Text="15:05" Foreground="#FAFFFFFF"
+                                           FontSize="38" FontWeight="Bold" Margin="0,-3,0,-2"/>
+                                <TextBlock x:Name="ExpandedDateText" Text="Thứ 5, 10/12/2026" Foreground="#9EFFFFFF"
+                                           FontSize="11.5" FontWeight="Medium"/>
                             </StackPanel>
 
                             <StackPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                <!-- Live Weather Badge -->
+                                <!-- Live Weather Full-Pill Badge (Height=24, CornerRadius=12) -->
                                 <Border x:Name="ExpandedWeatherBadge" Visibility="Collapsed" HorizontalAlignment="Right"
-                                        Background="#1EFFFFFF" CornerRadius="9" Padding="8,3" Margin="0,0,0,7">
-                                    <TextBlock x:Name="ExpandedWeatherText" Text="27°C • Quang đãng"
-                                               Foreground="#F0FFFFFF" FontSize="10.5" FontWeight="SemiBold"/>
+                                        Height="24" CornerRadius="12"
+                                        Background="#1CFFFFFF" BorderBrush="#26FFFFFF" BorderThickness="0.75"
+                                        Padding="10,0" Margin="0,0,0,8">
+                                    <TextBlock x:Name="ExpandedWeatherText" Text="☁ 29°C · Có mây"
+                                               Foreground="#F2FFFFFF" FontSize="10.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                 </Border>
 
+                                <!-- Authentic iOS Battery Pill (24x12) + Green Charging Label -->
                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                    <TextBlock x:Name="ExpandedBatteryText" Text="100%" Foreground="#E8FFFFFF"
-                                               FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                    <TextBlock x:Name="ExpandedBatteryText" Text="Đang sạc 96%" Foreground="#F230D158"
+                                               FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,7,0"/>
                                     <StackPanel x:Name="ExpandedBatteryIconPanel" Orientation="Horizontal" VerticalAlignment="Center">
-                                        <Border Width="22" Height="11" CornerRadius="3" BorderBrush="#99FFFFFF" BorderThickness="1.2" Padding="1.4">
-                                            <Border x:Name="ExpandedBatteryFill" Background="#E6FFFFFF" CornerRadius="1.5" HorizontalAlignment="Left" Width="16"/>
+                                        <Border x:Name="ExpandedBatteryBody" Width="24" Height="12" CornerRadius="3.5"
+                                                Background="#2830D158" BorderBrush="#B830D158" BorderThickness="1.2" Padding="1.6">
+                                            <Border x:Name="ExpandedBatteryFill" Background="#FF30D158" CornerRadius="1.8"
+                                                    HorizontalAlignment="Left" Width="17"/>
                                         </Border>
-                                        <Border Width="1.8" Height="4.5" CornerRadius="0,1,1,0" Background="#99FFFFFF" Margin="1.2,0,0,0" VerticalAlignment="Center"/>
+                                        <Border x:Name="ExpandedBatteryNub" Width="2" Height="4.5" CornerRadius="0,1.2,1.2,0"
+                                                Background="#B830D158" Margin="1.2,0,0,0" VerticalAlignment="Center"/>
                                     </StackPanel>
                                 </StackPanel>
-                                <TextBlock Text="Bật nhạc để hiển thị" Foreground="#7AFFFFFF"
-                                           FontSize="10.5" HorizontalAlignment="Right" Margin="0,4,0,0"/>
+                                <TextBlock x:Name="ExpandedIdleSubtitle" Text="Nền Video MP4 · Sẵn sàng phát nhạc" Foreground="#6BFFFFFF"
+                                           FontSize="10" HorizontalAlignment="Right" Margin="0,5,0,0"/>
                             </StackPanel>
                         </Grid>
 
-                        <!-- Volume quick bar -->
+                        <!-- Volume Quick Bar -->
                         <Grid Grid.Row="1" Margin="0,10,0,0">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
@@ -556,7 +606,7 @@
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
                             <Button x:Name="IdleMuteButton" Grid.Column="0" Style="{StaticResource IslandIconButton}"
-                                    Width="26" Height="26" Click="MuteButton_Click" Margin="0,0,6,0">
+                                    Width="26" Height="26" Click="MuteButton_Click" Margin="0,0,8,0">
                                 <Viewbox Width="15" Height="15">
                                     <Canvas Width="24" Height="24">
                                         <Path Fill="#EBFFFFFF" Data="M 3.5,9.5 L 6.8,9.5 C 7.2,9.5 7.6,9.3 7.9,9.0 L 11.7,5.4 C 12.4,4.8 13.5,5.3 13.5,6.2 L 13.5,17.8 C 13.5,18.7 12.4,19.2 11.7,18.6 L 7.9,15.0 C 7.6,14.7 7.2,14.5 6.8,14.5 L 3.5,14.5 C 2.7,14.5 2.0,13.8 2.0,13.0 L 2.0,11.0 C 2.0,10.2 2.7,9.5 3.5,9.5 Z"/>
@@ -566,44 +616,53 @@
                                     </Canvas>
                                 </Viewbox>
                             </Button>
-                            <Border x:Name="IdleVolTrack" Grid.Column="1" Height="6" CornerRadius="3" Background="#28FFFFFF"
+                            <Border x:Name="IdleVolTrack" Grid.Column="1" Height="5" CornerRadius="2.5" Background="#26FFFFFF"
                                     VerticalAlignment="Center" Cursor="Hand" MouseLeftButtonDown="VolumeTrack_MouseLeftButtonDown">
-                                <Border x:Name="IdleVolFill" Height="6" CornerRadius="3" Background="#F0FFFFFF" HorizontalAlignment="Left" Width="80"/>
+                                <Border x:Name="IdleVolFill" Height="5" CornerRadius="2.5" Background="#F6FFFFFF" HorizontalAlignment="Left" Width="80"/>
                             </Border>
-                            <TextBlock x:Name="IdleVolPercent" Grid.Column="2" Text="65%" Foreground="#B5FFFFFF"
+                            <TextBlock x:Name="IdleVolPercent" Grid.Column="2" Text="68%" Foreground="#B5FFFFFF"
                                        FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" Margin="8,0,0,0" Width="32" TextAlignment="Right"/>
                         </Grid>
                     </Grid>
 
-                    <!-- ================= TAB 1: FILE SHELF (NOTCHNOOK DROP TRAY) ================= -->
+                    <!-- ================= TAB 1: FILE SHELF (APPLE AIRDROP DASHED BLUE TRAY) ================= -->
                     <Grid x:Name="ExpandedShelfContent" Grid.Row="1" Visibility="Collapsed">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="*"/>
                             <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
 
-                        <Border x:Name="ShelfDropZone" Grid.Row="0" CornerRadius="14" Background="#14FFFFFF"
-                                BorderBrush="#38FFFFFF" BorderThickness="1.2" Padding="8">
-                            <Grid>
-                                <StackPanel x:Name="ShelfEmptyHint" VerticalAlignment="Center" HorizontalAlignment="Center">
-                                    <TextBlock x:Name="ShelfDropLabel" Text="Kéo thả ảnh, PDF, tài liệu vào đây để giữ tạm"
-                                               Foreground="#CCFFFFFF" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Center"/>
-                                    <TextBlock Text="Sau đó giữ chuột kéo từ đây thả thẳng sang Zalo, trình duyệt, VS Code..."
-                                               Foreground="#7AFFFFFF" FontSize="10.5" HorizontalAlignment="Center" Margin="0,3,0,0"/>
-                                </StackPanel>
+                        <Grid Grid.Row="0">
+                            <Border x:Name="ShelfDropZone" CornerRadius="18" Background="#0DFFFFFF" Padding="12,10">
+                                <Grid>
+                                    <StackPanel x:Name="ShelfEmptyHint" VerticalAlignment="Center" HorizontalAlignment="Center">
+                                        <TextBlock x:Name="ShelfDropLabel" Text="Kéo thả ảnh, PDF, tài liệu vào đây để giữ tạm"
+                                                   Foreground="#D4FFFFFF" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                                        <TextBlock Text="Sau đó giữ chuột kéo từ đây thả thẳng sang Zalo, Chrome, VS Code..."
+                                                   Foreground="#7AFFFFFF" FontSize="10.5" HorizontalAlignment="Center" Margin="0,3,0,0"/>
+                                    </StackPanel>
 
-                                <ScrollViewer x:Name="ShelfScrollViewer" Visibility="Collapsed"
-                                              HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
-                                    <StackPanel x:Name="ShelfItemsPanel" Orientation="Horizontal" VerticalAlignment="Center"/>
-                                </ScrollViewer>
-                            </Grid>
-                        </Border>
+                                    <ScrollViewer x:Name="ShelfScrollViewer" Visibility="Collapsed"
+                                                  HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                                        <StackPanel x:Name="ShelfItemsPanel" Orientation="Horizontal" VerticalAlignment="Center"/>
+                                    </ScrollViewer>
+                                </Grid>
+                            </Border>
+                            <!-- Authentic Apple Blue Dashed AirDrop Drop-Well Border -->
+                            <Rectangle x:Name="ShelfDashedBorder"
+                                       Stroke="#6B0A84FF"
+                                       StrokeThickness="1.25"
+                                       StrokeDashArray="4.5,3.5"
+                                       RadiusX="18"
+                                       RadiusY="18"
+                                       IsHitTestVisible="False"/>
+                        </Grid>
 
-                        <Grid Grid.Row="1" Margin="0,8,0,0">
-                            <TextBlock x:Name="ShelfCountHint" Text="0 file đang giữ tạm" Foreground="#88FFFFFF"
-                                       FontSize="10.5" VerticalAlignment="Center" HorizontalAlignment="Left"/>
+                        <Grid Grid.Row="1" Margin="0,9,0,0">
+                            <TextBlock x:Name="ShelfCountHint" Text="0 file đang giữ tạm" Foreground="#7AFFFFFF"
+                                       FontSize="10" VerticalAlignment="Center" HorizontalAlignment="Left"/>
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                                <Button Style="{StaticResource PillBadgeButton}" Content="+ Thêm file" Click="ShelfAddBtn_Click" Margin="0,0,6,0"/>
+                                <Button Style="{StaticResource BlueAccentPillButton}" Content="+ Thêm" Click="ShelfAddBtn_Click" Margin="0,0,6,0"/>
                                 <Button x:Name="ShelfClearBtn" Style="{StaticResource PillBadgeButton}" Content="Xóa hết" Click="ShelfClearBtn_Click" Visibility="Collapsed"/>
                             </StackPanel>
                         </Grid>
@@ -624,7 +683,7 @@
                             </Grid.ColumnDefinitions>
 
                             <!-- Apple Watch / iPhone Circular Progress Ring (72x72) -->
-                            <Grid Grid.Column="0" Width="72" Height="72" VerticalAlignment="Center" Margin="2,0,14,0">
+                            <Grid Grid.Column="0" Width="72" Height="72" VerticalAlignment="Center" Margin="4,0,15,0">
                                 <Ellipse x:Name="PomoRingTrack" Stroke="#28FF9F0A" StrokeThickness="6" Fill="#12FF9F0A"/>
                                 <Path x:Name="PomoRingArc" Stroke="#FFFF9F0A" StrokeThickness="6"
                                       StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
@@ -636,17 +695,19 @@
                             </Grid>
 
                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                <Border x:Name="PomoPhaseBadge" HorizontalAlignment="Left" Background="#28FF9F0A" CornerRadius="10" Padding="8,2">
+                                <!-- Exact Full-Pill Phase Badge (Height=20, CornerRadius=10) -->
+                                <Border x:Name="PomoPhaseBadge" HorizontalAlignment="Left" Height="20" CornerRadius="10"
+                                        Background="#2EFF9F0A" Padding="9,0">
                                     <TextBlock x:Name="PomoPhaseText" Text="Tập trung học bài" Foreground="#FFFF9F0A"
-                                               FontSize="10" FontWeight="SemiBold"/>
+                                               FontSize="10" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                 </Border>
                                 <TextBlock x:Name="PomoTimeDisplay" Text="25:00" Foreground="#FFFFFFFF"
                                            FontSize="34" FontWeight="Bold" Margin="0,2,0,0"/>
                             </StackPanel>
 
                             <!-- Circular Apple Amber Play/Pause + Glass Reset -->
-                            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                                <Button x:Name="PomoStartPauseBtn" Style="{StaticResource IslandIconButton}"
+                            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,4,0">
+                                <Button x:Name="PomoStartPauseBtn" Style="{StaticResource TintedCircleButton}"
                                         Width="44" Height="44" Background="#36FF9F0A" BorderBrush="#88FF9F0A" BorderThickness="1.1"
                                         Click="PomoStartPauseBtn_Click" Margin="0,0,9,0" ToolTip="Bắt đầu / Tạm dừng">
                                     <Grid HorizontalAlignment="Center" VerticalAlignment="Center">
@@ -663,7 +724,7 @@
                                     </Grid>
                                 </Button>
                                 <Button Style="{StaticResource IslandIconButton}" Width="38" Height="38"
-                                        Background="#18FFFFFF" BorderBrush="#28FFFFFF" BorderThickness="0.9"
+                                        Background="#16FFFFFF" BorderBrush="#26FFFFFF" BorderThickness="0.9"
                                         Click="PomoResetBtn_Click" ToolTip="Đặt lại đồng hồ">
                                     <Viewbox Width="16" Height="16">
                                         <Canvas Width="24" Height="24">
@@ -676,11 +737,11 @@
                         </Grid>
 
                         <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,4,0,0">
-                            <Button Style="{StaticResource PillBadgeButton}" Content="15 phút" FontSize="10.5" Tag="focus:15" Click="PomoPresetBtn_Click" Margin="3,0"/>
-                            <Button Style="{StaticResource PillBadgeButton}" Content="25 phút" FontSize="10.5" Tag="focus:25" Click="PomoPresetBtn_Click" Margin="3,0"/>
-                            <Button Style="{StaticResource PillBadgeButton}" Content="45 phút" FontSize="10.5" Tag="focus:45" Click="PomoPresetBtn_Click" Margin="3,0"/>
-                            <Button Style="{StaticResource PillBadgeButton}" Content="Nghỉ 5p" FontSize="10.5" Tag="break:5" Click="PomoPresetBtn_Click" Margin="3,0"/>
-                            <Button Style="{StaticResource PillBadgeButton}" Content="Nghỉ 10p" FontSize="10.5" Tag="break:10" Click="PomoPresetBtn_Click" Margin="3,0"/>
+                            <Button x:Name="PomoPreset15" Style="{StaticResource PillBadgeButton}" Content="15 phút" Tag="focus:15" Click="PomoPresetBtn_Click" Margin="3,0"/>
+                            <Button x:Name="PomoPreset25" Style="{StaticResource PillBadgeButton}" Content="25 phút" Tag="focus:25" Click="PomoPresetBtn_Click" Margin="3,0"/>
+                            <Button x:Name="PomoPreset45" Style="{StaticResource PillBadgeButton}" Content="45 phút" Tag="focus:45" Click="PomoPresetBtn_Click" Margin="3,0"/>
+                            <Button x:Name="PomoPresetB5" Style="{StaticResource PillBadgeButton}" Content="Nghỉ 5p" Tag="break:5" Click="PomoPresetBtn_Click" Margin="3,0"/>
+                            <Button x:Name="PomoPresetB10" Style="{StaticResource PillBadgeButton}" Content="Nghỉ 10p" Tag="break:10" Click="PomoPresetBtn_Click" Margin="3,0"/>
                         </StackPanel>
                     </Grid>
 
@@ -693,23 +754,23 @@
                         </Grid.ColumnDefinitions>
 
                         <!-- Left: Apple Notes Quick Pad -->
-                        <Border Grid.Column="0" Background="#10FFFFFF" BorderBrush="#1CFFFFFF" BorderThickness="0.9"
+                        <Border Grid.Column="0" Background="#0EFFFFFF" BorderBrush="#1CFFFFFF" BorderThickness="0.9"
                                 CornerRadius="15" Padding="11,9">
                             <Grid>
                                 <Grid.RowDefinitions>
                                     <RowDefinition Height="Auto"/>
                                     <RowDefinition Height="*"/>
                                 </Grid.RowDefinitions>
-                                <Grid Grid.Row="0" Margin="0,0,0,6">
+                                <Grid Grid.Row="0" Margin="0,0,0,7">
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                         <Ellipse Width="6" Height="6" Fill="#FFFFD60A" VerticalAlignment="Center" Margin="0,0,5,0"/>
                                         <TextBlock Text="GHI CHÚ NHANH" Foreground="#EBFFD60A" FontSize="9.5" FontWeight="Bold"/>
                                     </StackPanel>
-                                    <TextBlock x:Name="NoteSavedHint" Text="Tự lưu" Foreground="#CC30D158" FontSize="9.5"
-                                               FontWeight="SemiBold" HorizontalAlignment="Right"/>
+                                    <TextBlock x:Name="NoteSavedHint" Text="Đã lưu ✓" Foreground="#CC30D158" FontSize="9.5"
+                                               FontWeight="SemiBold" HorizontalAlignment="Right" VerticalAlignment="Center"/>
                                 </Grid>
                                 <TextBox x:Name="QuickNoteBox" Grid.Row="1"
-                                         Background="Transparent" Foreground="#F0FFFFFF" CaretBrush="#FFFFD60A"
+                                         Background="Transparent" Foreground="#EBFFFFFF" CaretBrush="#FFFFD60A"
                                          BorderThickness="0" FontSize="11" AcceptsReturn="True" TextWrapping="Wrap"
                                          VerticalScrollBarVisibility="Auto"
                                          PreviewMouseLeftButtonDown="QuickNoteBox_PreviewMouseDown"
@@ -719,17 +780,17 @@
                         </Border>
 
                         <!-- Right: Clipboard History -->
-                        <Border Grid.Column="2" Background="#10FFFFFF" BorderBrush="#1CFFFFFF" BorderThickness="0.9"
+                        <Border Grid.Column="2" Background="#0EFFFFFF" BorderBrush="#1CFFFFFF" BorderThickness="0.9"
                                 CornerRadius="15" Padding="11,9">
                             <Grid>
                                 <Grid.RowDefinitions>
                                     <RowDefinition Height="Auto"/>
                                     <RowDefinition Height="*"/>
                                 </Grid.RowDefinitions>
-                                <Grid Grid.Row="0" Margin="0,0,0,6">
+                                <Grid Grid.Row="0" Margin="0,0,0,7">
                                     <TextBlock x:Name="ClipHeaderTitle" Text="LỊCH SỬ COPY" Foreground="#92FFFFFF" FontSize="9.5" FontWeight="Bold" VerticalAlignment="Center"/>
-                                    <Button Style="{StaticResource PillBadgeButton}" Content="Xóa" Padding="7,1.5" FontSize="9"
-                                            Foreground="#FFFF453A" HorizontalAlignment="Right" Click="ClipboardClearBtn_Click"/>
+                                    <Button Style="{StaticResource TextLinkButton}" Content="Xóa"
+                                            HorizontalAlignment="Right" VerticalAlignment="Center" Click="ClipboardClearBtn_Click"/>
                                 </Grid>
                                 <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                                     <StackPanel x:Name="ClipboardListPanel"/>
@@ -754,7 +815,7 @@
                         </Grid.ColumnDefinitions>
 
                         <!-- CPU Activity Ring Tile -->
-                        <Border Grid.Row="0" Grid.Column="0" Background="#10FFFFFF" BorderBrush="#1CFFFFFF" BorderThickness="0.9"
+                        <Border Grid.Row="0" Grid.Column="0" Background="#0EFFFFFF" BorderBrush="#1CFFFFFF" BorderThickness="0.9"
                                 CornerRadius="15" Padding="12,8" Margin="0,0,5,5">
                             <Grid VerticalAlignment="Center">
                                 <Grid.ColumnDefinitions>
@@ -775,7 +836,7 @@
                         </Border>
 
                         <!-- RAM Activity Ring Tile -->
-                        <Border Grid.Row="0" Grid.Column="1" Background="#10FFFFFF" BorderBrush="#1CFFFFFF" BorderThickness="0.9"
+                        <Border Grid.Row="0" Grid.Column="1" Background="#0EFFFFFF" BorderBrush="#1CFFFFFF" BorderThickness="0.9"
                                 CornerRadius="15" Padding="12,8" Margin="5,0,0,5">
                             <Grid VerticalAlignment="Center">
                                 <Grid.ColumnDefinitions>
@@ -795,7 +856,8 @@
                             </Grid>
                         </Border>
 
-                        <Border Grid.Row="1" Grid.Column="0" Background="#10FFFFFF" BorderBrush="#1CFFFFFF" BorderThickness="0.9"
+                        <!-- Network Tile -->
+                        <Border Grid.Row="1" Grid.Column="0" Background="#0EFFFFFF" BorderBrush="#1CFFFFFF" BorderThickness="0.9"
                                 CornerRadius="14" Padding="12,7" Margin="0,5,5,0">
                             <StackPanel VerticalAlignment="Center">
                                 <TextBlock Text="MẠNG (NET)" Foreground="#80FFFFFF" FontSize="9.5" FontWeight="Bold"/>
@@ -806,11 +868,24 @@
                             </StackPanel>
                         </Border>
 
-                        <Border Grid.Row="1" Grid.Column="1" Background="#10FFFFFF" BorderBrush="#1CFFFFFF" BorderThickness="0.9"
+                        <!-- Power & Battery Tile with Live iOS Battery Pill -->
+                        <Border Grid.Row="1" Grid.Column="1" Background="#0EFFFFFF" BorderBrush="#1CFFFFFF" BorderThickness="0.9"
                                 CornerRadius="14" Padding="12,7" Margin="5,5,0,0">
                             <StackPanel VerticalAlignment="Center">
                                 <TextBlock Text="NGUỒN &amp; PIN" Foreground="#80FFFFFF" FontSize="9.5" FontWeight="Bold"/>
-                                <TextBlock x:Name="SysPowerText" Text="100% • Đang sạc" Foreground="#F2FFFFFF" FontSize="12" FontWeight="Bold" Margin="0,3,0,0"/>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,3,0,0">
+                                    <TextBlock x:Name="SysPowerText" Text="96% · Đang sạc" Foreground="#F2FFFFFF"
+                                               FontSize="12" FontWeight="Bold" VerticalAlignment="Center"/>
+                                    <StackPanel x:Name="SysBatteryIconPanel" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
+                                        <Border x:Name="SysBatteryBody" Width="22" Height="11" CornerRadius="3.2"
+                                                Background="#2830D158" BorderBrush="#B830D158" BorderThickness="1.15" Padding="1.5">
+                                            <Border x:Name="SysBatteryFill" Background="#FF30D158" CornerRadius="1.6"
+                                                    HorizontalAlignment="Left" Width="15"/>
+                                        </Border>
+                                        <Border x:Name="SysBatteryNub" Width="1.8" Height="4" CornerRadius="0,1,1,0"
+                                                Background="#B830D158" Margin="1.1,0,0,0" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </StackPanel>
                             </StackPanel>
                         </Border>
                     </Grid>
