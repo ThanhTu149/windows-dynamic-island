@@ -232,8 +232,8 @@ public partial class SettingsWindow : Window
     {
         var dlg = new Microsoft.Win32.OpenFileDialog
         {
-            Title = "Chọn ảnh nền tĩnh cho trạng thái chờ",
-            Filter = "Ảnh (*.png;*.jpg;*.jpeg;*.webp;*.bmp)|*.png;*.jpg;*.jpeg;*.webp;*.bmp|Tất cả file (*.*)|*.*"
+            Title = "Chọn ảnh hoặc Video MP4 nền trạng thái chờ",
+            Filter = "Ảnh & Video (*.mp4;*.wmv;*.gif;*.png;*.jpg;*.jpeg;*.webp;*.bmp)|*.mp4;*.wmv;*.gif;*.png;*.jpg;*.jpeg;*.webp;*.bmp|Tất cả file (*.*)|*.*"
         };
         if (dlg.ShowDialog() == true)
         {
@@ -242,6 +242,25 @@ public partial class SettingsWindow : Window
             ShowIdleWpCheck.IsChecked = true;
             UpdateWallpaperPathLabel();
             PushLiveChanges();
+        }
+    }
+
+    private void UseFurinaVideoBtn_Click(object sender, RoutedEventArgs e)
+    {
+        string localMp4 = Path.Combine(SettingsService.AppDataDir, "furina_idle.mp4");
+        if (File.Exists(localMp4))
+        {
+            _settings.IdleWallpaperPath = localMp4;
+            _settings.ShowIdleWallpaper = true;
+            ShowIdleWpCheck.IsChecked = true;
+            UpdateWallpaperPathLabel();
+            PushLiveChanges();
+        }
+        else
+        {
+            System.Windows.MessageBox.Show(
+                "Không tìm thấy video Furina trên máy này. Hãy bấm 'Chọn ảnh / MP4...' để chọn video MP4 hoặc ảnh bất kỳ!",
+                "Dynamic Island", MessageBoxButton.OK, MessageBoxImage.Information);
         }
     }
 

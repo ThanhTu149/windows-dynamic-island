@@ -9,7 +9,7 @@
     <UseWindowsForms>true</UseWindowsForms>
     <AssemblyName>DynamicIsland</AssemblyName>
     <RootNamespace>WindowsDynamicIsland</RootNamespace>
-    <Version>4.2.0</Version>
+    <Version>4.2.1</Version>
     <Product>Windows Dynamic Island</Product>
     <Authors>ThanhTu149</Authors>
     <Description>Ultra-lightweight Apple Liquid Glass Dynamic Island for Windows 10/11 with SMTC media controls, crisp HD static video thumbnails, synced lyrics, real-time FFT visualizer, and native Windows app notifications.</Description>

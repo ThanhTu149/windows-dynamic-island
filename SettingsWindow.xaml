@@ -397,8 +397,8 @@
                             <CheckBox x:Name="ShowIdleWpCheck" Style="{StaticResource AppleToggleSwitch}" Margin="0,6"
                                       Checked="AnyCheck_Changed" Unchecked="AnyCheck_Changed">
                                 <StackPanel>
-                                    <TextBlock Style="{StaticResource SettingLabel}" Text="Ảnh nền tĩnh lúc không nghe nhạc"/>
-                                    <TextBlock Style="{StaticResource SettingSub}" Text="Siêu nhẹ (PNG/JPG), 0% CPU, không giải mã video"/>
+                                    <TextBlock Style="{StaticResource SettingLabel}" Text="Nền động MP4 / ảnh cá nhân lúc không nghe nhạc"/>
+                                    <TextBlock Style="{StaticResource SettingSub}" Text="Tự tắt giải mã video khi phát nhạc để giữ máy siêu nhẹ"/>
                                 </StackPanel>
                             </CheckBox>
                             <Border Style="{StaticResource HairlineDivider}"/>
@@ -423,7 +423,8 @@
                             <TextBlock x:Name="IdleWpPathText" Text="Nền Idle: (Chưa chọn)" Foreground="#88FFFFFF"
                                        FontSize="10.5" TextTrimming="CharacterEllipsis" Margin="0,4,0,8"/>
                             <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
-                                <Button Style="{StaticResource ActionPillBtn}" Content="Chọn ảnh nền..." Click="PickWallpaperBtn_Click" Margin="0,0,6,0"/>
+                                <Button Style="{StaticResource ActionPillBtn}" Content="Chọn ảnh / MP4..." Click="PickWallpaperBtn_Click" Margin="0,0,6,0"/>
+                                <Button Style="{StaticResource ActionPillBtn}" Content="Video Furina" Click="UseFurinaVideoBtn_Click" Margin="0,0,6,0"/>
                                 <Button Style="{StaticResource ActionPillBtn}" Content="Ảnh Furina" Click="UseFurinaBtn_Click" Margin="0,0,6,0"/>
                                 <Button Style="{StaticResource ActionPillBtn}" Content="Xóa" Click="ClearWallpaperBtn_Click"/>
                             </StackPanel>

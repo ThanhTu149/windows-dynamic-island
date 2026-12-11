@@ -74,6 +74,8 @@ public partial class MainWindow : Window
     private ActiveAudioAppInfo? _fallbackAudioApp;
     private BitmapImage? _idleWallpaperImage;
     private string _loadedIdleWallpaperPath = "";
+    private bool _idleWallpaperIsVideo;
+    private bool _isVideoPlaying;
     private BitmapSource? _youtubeHdBackdrop;
     private string _youtubeHdTrackKey = "";
 
@@ -337,6 +339,9 @@ public partial class MainWindow : Window
         double blurR = Math.Clamp(_settings.BackdropBlurRadius, 0, 28);
         BackdropBlurEffect.Radius = blurR;
         BackdropArtImage.Effect = blurR > 0.1 ? BackdropBlurEffect : null;
+        double videoBlurR = Math.Clamp(blurR * 0.45, 0, 14);
+        BackdropVideoBlurEffect.Radius = videoBlurR;
+        BackdropVideoPlayer.Effect = videoBlurR > 0.5 ? BackdropVideoBlurEffect : null;
 
         if (!_settings.LiveVideoBackdrop)
         {
@@ -408,23 +413,29 @@ public partial class MainWindow : Window
     private void LoadIdleWallpaperIfNeeded()
     {
         string path = _settings.IdleWallpaperPath?.Trim() ?? "";
-
-        // Automatically migrate legacy MP4 video path to its static PNG/JPG sibling for 0% idle CPU & minimal RAM
-        string ext = Path.GetExtension(path).ToLowerInvariant();
-        if (ext is ".mp4" or ".wmv" or ".mov" or ".avi")
-        {
-            string pngSibling = Path.ChangeExtension(path, ".png");
-            string jpgSibling = Path.ChangeExtension(path, ".jpg");
-            path = File.Exists(pngSibling) ? pngSibling
-                 : File.Exists(jpgSibling) ? jpgSibling
-                 : "";
-        }
-
         if (path == _loadedIdleWallpaperPath) return;
         _loadedIdleWallpaperPath = path;
         _idleWallpaperImage = null;
+        _idleWallpaperIsVideo = false;
+        StopBackdropVideo();
 
         if (string.IsNullOrEmpty(path) || !File.Exists(path)) return;
+
+        string ext = Path.GetExtension(path).ToLowerInvariant();
+        if (ext is ".mp4" or ".wmv" or ".mov" or ".avi" or ".gif")
+        {
+            _idleWallpaperIsVideo = true;
+            try
+            {
+                BackdropVideoPlayer.Source = new Uri(path, UriKind.Absolute);
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[IdleVideo] Failed loading {path}: {ex.Message}");
+                _idleWallpaperIsVideo = false;
+            }
+            return;
+        }
 
         try
         {
@@ -442,6 +453,46 @@ public partial class MainWindow : Window
             Debug.WriteLine($"[IdleWallpaper] Failed loading {path}: {ex.Message}");
             _idleWallpaperImage = null;
         }
+    }
+
+    private void BackdropVideoPlayer_MediaEnded(object sender, RoutedEventArgs e)
+    {
+        if (_isVideoPlaying)
+        {
+            BackdropVideoPlayer.Position = TimeSpan.Zero;
+            BackdropVideoPlayer.Play();
+        }
+    }
+
+    private void PlayBackdropVideo()
+    {
+        if (!_idleWallpaperIsVideo || string.IsNullOrEmpty(_loadedIdleWallpaperPath) || Visibility != Visibility.Visible) return;
+        BackdropVideoPlayer.Visibility = Visibility.Visible;
+        if (BackdropVideoPlayer.Source == null)
+        {
+            try { BackdropVideoPlayer.Source = new Uri(_loadedIdleWallpaperPath, UriKind.Absolute); } catch { return; }
+        }
+        if (!_isVideoPlaying)
+        {
+            _isVideoPlaying = true;
+            try { BackdropVideoPlayer.Play(); } catch { }
+        }
+    }
+
+    private void StopBackdropVideo()
+    {
+        if (_isVideoPlaying || BackdropVideoPlayer.Source != null)
+        {
+            _isVideoPlaying = false;
+            try
+            {
+                BackdropVideoPlayer.Stop();
+                BackdropVideoPlayer.Close();
+                BackdropVideoPlayer.Source = null;
+            }
+            catch { }
+        }
+        BackdropVideoPlayer.Visibility = Visibility.Collapsed;
     }
 
     private void RebuildVisualizerBars(string style)
@@ -527,7 +578,11 @@ public partial class MainWindow : Window
     {
         _isManuallyHidden = hidden;
         Visibility = hidden ? Visibility.Hidden : Visibility.Visible;
-        if (!hidden)
+        if (hidden)
+        {
+            StopBackdropVideo();
+        }
+        else
         {
             NativeWindowHelper.EnforceTopmost(this);
             RefreshBackdropSourceAndOpacity();
@@ -1239,33 +1294,43 @@ public partial class MainWindow : Window
         ImageSource? mediaBackdrop = mediaActive
             ? ((_settings.LiveVideoBackdrop && _youtubeHdBackdrop != null) ? _youtubeHdBackdrop : _latestSmtc.Thumbnail)
             : null;
-        bool useIdleImage = mediaBackdrop == null && _settings.ShowIdleWallpaper && _idleWallpaperImage != null;
+        bool useIdleVideo = mediaBackdrop == null && _settings.ShowIdleWallpaper && _idleWallpaperIsVideo && Visibility == Visibility.Visible;
+        bool useIdleImage = mediaBackdrop == null && _settings.ShowIdleWallpaper && !_idleWallpaperIsVideo && _idleWallpaperImage != null;
 
         if (mediaBackdrop != null)
         {
+            StopBackdropVideo();
             BackdropArtImage.Visibility = Visibility.Visible;
             if (!ReferenceEquals(BackdropArtImage.Source, mediaBackdrop))
                 BackdropArtImage.Source = mediaBackdrop;
         }
+        else if (useIdleVideo)
+        {
+            BackdropArtImage.Visibility = Visibility.Collapsed;
+            BackdropArtImage.Source = null;
+            PlayBackdropVideo();
+        }
         else if (useIdleImage)
         {
+            StopBackdropVideo();
             BackdropArtImage.Visibility = Visibility.Visible;
             if (!ReferenceEquals(BackdropArtImage.Source, _idleWallpaperImage))
                 BackdropArtImage.Source = _idleWallpaperImage;
         }
         else
         {
+            StopBackdropVideo();
             BackdropArtImage.Visibility = Visibility.Collapsed;
             BackdropArtImage.Source = null;
         }
 
-        bool hasBackdrop = mediaBackdrop != null || useIdleImage;
+        bool hasBackdrop = mediaBackdrop != null || useIdleVideo || useIdleImage;
         double maxOp = Math.Clamp(_settings.BackdropOpacity, 0.0, 1.0);
         double targetOp = !hasBackdrop ? 0.0 : _currentState switch
         {
             IslandVisualState.Expanded => maxOp,
             IslandVisualState.CompactAudio => maxOp * 0.62,
-            IslandVisualState.IdlePill => useIdleImage ? maxOp * 0.62 : 0.0,
+            IslandVisualState.IdlePill => (useIdleVideo || useIdleImage) ? maxOp * 0.62 : 0.0,
             _ => 0.0
         };
 
@@ -1486,6 +1551,7 @@ public partial class MainWindow : Window
                 if (Visibility == Visibility.Visible)
                 {
                     Visibility = Visibility.Hidden;
+                    StopBackdropVideo();
                 }
             }
             else
@@ -2130,7 +2196,9 @@ public partial class MainWindow : Window
             dayName = char.ToUpper(dayName[0], viCulture) + dayName[1..];
         ExpandedDateText.Text = $"{dayName}, {now:dd/MM/yyyy}";
 
-        ExpandedIdleSubtitle.Text = "Sẵn sàng phát nhạc";
+        ExpandedIdleSubtitle.Text = (_idleWallpaperIsVideo && _settings.ShowIdleWallpaper)
+            ? "Nền động Furina · Sẵn sàng phát nhạc"
+            : "Sẵn sàng phát nhạc";
 
         try
         {
@@ -2952,6 +3020,7 @@ public partial class MainWindow : Window
         _noteIdleCollapseTimer.Stop();
         _trackLookupTimer.Stop();
         _slowTimer.Stop();
+        StopBackdropVideo();
         _youtubeThumb.ThumbnailReady -= OnYouTubeThumbnailReady;
         _notificationService.NotificationReceived -= OnAppNotificationReceived;
         _notificationService.Dispose();

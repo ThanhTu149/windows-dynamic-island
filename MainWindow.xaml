@@ -44,7 +44,7 @@
                     <RectangleGeometry x:Name="IslandClipGeometry" Rect="0,0,230,32" RadiusX="16" RadiusY="16"/>
                 </Grid.Clip>
 
-                <!-- Ultra-Light Full-Bleed Static HD Video Still / Album Art / Idle Wallpaper Backdrop -->
+                <!-- Ultra-Light Full-Bleed Static HD Video Still (Music) + Animated Furina MP4 (Idle) Backdrop -->
                 <Grid x:Name="ArtworkBackdropLayer" Opacity="0" IsHitTestVisible="False">
                     <Image x:Name="BackdropArtImage"
                            Stretch="UniformToFill"
@@ -55,6 +55,20 @@
                             <BlurEffect x:Name="BackdropBlurEffect" Radius="4" KernelType="Gaussian"/>
                         </Image.Effect>
                     </Image>
+
+                    <!-- Animated MP4 / Video Idle Wallpaper (hardware decoded, auto-stopped when music plays or hidden) -->
+                    <MediaElement x:Name="BackdropVideoPlayer"
+                                  LoadedBehavior="Manual"
+                                  UnloadedBehavior="Manual"
+                                  IsMuted="True"
+                                  Stretch="UniformToFill"
+                                  Visibility="Collapsed"
+                                  Margin="-4"
+                                  MediaEnded="BackdropVideoPlayer_MediaEnded">
+                        <MediaElement.Effect>
+                            <BlurEffect x:Name="BackdropVideoBlurEffect" Radius="2" KernelType="Gaussian"/>
+                        </MediaElement.Effect>
+                    </MediaElement>
 
                     <!-- Adjustable dark glass scrim -->
                     <Border x:Name="BackdropScrimBorder">
