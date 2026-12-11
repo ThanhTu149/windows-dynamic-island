@@ -431,6 +431,42 @@
                         </StackPanel>
                     </Border>
 
+                    <!-- SECTION 3.5: APP NOTIFICATIONS (ULTRA-LIGHT LIVE BANNER) -->
+                    <TextBlock Style="{StaticResource SectionEyebrow}" Text="THÔNG BÁO ỨNG DỤNG (LIVE NOTIFICATIONS)"/>
+                    <Border Style="{StaticResource SectionCard}">
+                        <StackPanel>
+                            <CheckBox x:Name="ShowAppNotifCheck" Style="{StaticResource AppleToggleSwitch}" Margin="0,6"
+                                      Checked="AnyCheck_Changed" Unchecked="AnyCheck_Changed">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource SettingLabel}" Text="Bắt thông báo từ app khác (Antigravity, ChatGPT, DeepSeek...)"/>
+                                    <TextBlock Style="{StaticResource SettingSub}" Text="Siêu nhẹ (&lt;0.5 MB RAM) · dùng native Windows SQLite"/>
+                                </StackPanel>
+                            </CheckBox>
+                            <Border Style="{StaticResource HairlineDivider}"/>
+
+                            <CheckBox x:Name="FilterSysNotifCheck" Style="{StaticResource AppleToggleSwitch}" Margin="0,5"
+                                      Checked="AnyCheck_Changed" Unchecked="AnyCheck_Changed">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource SettingLabel}" Text="Lọc bớt thông báo hệ thống (Defender, Windows Update)"/>
+                                    <TextBlock Style="{StaticResource SettingSub}" Text="Ưu tiên thông báo AI, chat (Zalo, Discord, Messenger) &amp; trình duyệt"/>
+                                </StackPanel>
+                            </CheckBox>
+                            <Border Style="{StaticResource HairlineDivider}"/>
+
+                            <StackPanel Margin="0,3">
+                                <Grid Margin="0,0,0,4">
+                                    <TextBlock Style="{StaticResource SettingLabel}" Text="Thời gian hiện thanh thông báo"/>
+                                    <TextBlock x:Name="NotifDurValText" Style="{StaticResource ValueText}" Text="5.5s"/>
+                                </Grid>
+                                <Slider x:Name="NotifDurSlider" Style="{StaticResource AppleSlider}" Minimum="30" Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True" Value="55" ValueChanged="AnySlider_ValueChanged"/>
+                            </StackPanel>
+                            <Border Style="{StaticResource HairlineDivider}"/>
+
+                            <Button Style="{StaticResource ActionPillBtn}" Content="🔔 Thử hiện thông báo mẫu ngay"
+                                    HorizontalAlignment="Left" Margin="0,4,0,6" Click="TestNotifBtn_Click"/>
+                        </StackPanel>
+                    </Border>
+
                     <!-- SECTION 4: POMODORO & FAST STARTUP -->
                     <TextBlock Style="{StaticResource SectionEyebrow}" Text="POMODORO &amp; HỆ THỐNG"/>
                     <Border Style="{StaticResource SectionCard}" Margin="0,0,0,8">

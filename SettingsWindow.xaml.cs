@@ -13,6 +13,7 @@ public partial class SettingsWindow : Window
     private readonly AppSettings _settings;
     private readonly Action<AppSettings> _onSettingsChanged;
     private readonly Action _onResetPosition;
+    private readonly Action? _onTestNotification;
     private readonly Func<bool> _getStartupEnabled;
     private readonly Action<bool> _setStartupEnabled;
     private bool _loading = true;
@@ -22,13 +23,15 @@ public partial class SettingsWindow : Window
         Action<AppSettings> onSettingsChanged,
         Action onResetPosition,
         Func<bool> getStartupEnabled,
-        Action<bool> setStartupEnabled)
+        Action<bool> setStartupEnabled,
+        Action? onTestNotification = null)
     {
         _settings = settings;
         _onSettingsChanged = onSettingsChanged;
         _onResetPosition = onResetPosition;
         _getStartupEnabled = getStartupEnabled;
         _setStartupEnabled = setStartupEnabled;
+        _onTestNotification = onTestNotification;
 
         InitializeComponent();
         LoadValuesToControls();
@@ -46,6 +49,7 @@ public partial class SettingsWindow : Window
         LyricsOffsetSlider.Value = Math.Clamp(Math.Round(_settings.LyricsOffsetSeconds * 10.0), -40, 40);
         PomoFocusSlider.Value = Math.Clamp(_settings.PomodoroFocusMinutes, 5, 90);
         PomoBreakSlider.Value = Math.Clamp(_settings.PomodoroBreakMinutes, 1, 30);
+        NotifDurSlider.Value = Math.Clamp(Math.Round(_settings.NotificationDurationSeconds * 10.0), 30, 100);
 
         LockPosCheck.IsChecked = _settings.LockPosition;
         AutoHideFsCheck.IsChecked = _settings.AutoHideOnFullscreen;
@@ -53,6 +57,8 @@ public partial class SettingsWindow : Window
         AnimateArtCheck.IsChecked = _settings.AnimateAlbumArt;
         LiveVideoCheck.IsChecked = _settings.LiveVideoBackdrop;
         SystemHudCheck.IsChecked = _settings.ShowSystemLiveHud;
+        ShowAppNotifCheck.IsChecked = _settings.ShowAppNotifications;
+        FilterSysNotifCheck.IsChecked = _settings.FilterSystemNotifications;
         ShowIdleWpCheck.IsChecked = _settings.ShowIdleWallpaper;
         ShowWeatherCheck.IsChecked = _settings.ShowWeather;
         StartupCheck.IsChecked = _getStartupEnabled();
@@ -77,6 +83,7 @@ public partial class SettingsWindow : Window
         LyricsOffsetValText.Text = offSec > 0 ? $"+{offSec:F1}s" : $"{offSec:F1}s";
         PomoFocusValText.Text = $"{(int)PomoFocusSlider.Value} phút";
         PomoBreakValText.Text = $"{(int)PomoBreakSlider.Value} phút";
+        NotifDurValText.Text = $"{NotifDurSlider.Value / 10.0:F1}s";
     }
 
     private void UpdateWallpaperPathLabel()
@@ -185,6 +192,7 @@ public partial class SettingsWindow : Window
         _settings.LyricsOffsetSeconds = Math.Round(LyricsOffsetSlider.Value) / 10.0;
         _settings.PomodoroFocusMinutes = (int)PomoFocusSlider.Value;
         _settings.PomodoroBreakMinutes = (int)PomoBreakSlider.Value;
+        _settings.NotificationDurationSeconds = Math.Round(NotifDurSlider.Value) / 10.0;
 
         UpdateSliderLabels();
         PushLiveChanges();
@@ -199,6 +207,8 @@ public partial class SettingsWindow : Window
         _settings.AnimateAlbumArt = AnimateArtCheck.IsChecked == true;
         _settings.LiveVideoBackdrop = LiveVideoCheck.IsChecked == true;
         _settings.ShowSystemLiveHud = SystemHudCheck.IsChecked == true;
+        _settings.ShowAppNotifications = ShowAppNotifCheck.IsChecked == true;
+        _settings.FilterSystemNotifications = FilterSysNotifCheck.IsChecked == true;
         _settings.ShowIdleWallpaper = ShowIdleWpCheck.IsChecked == true;
         _settings.ShowWeather = ShowWeatherCheck.IsChecked == true;
         PushLiveChanges();
@@ -290,6 +300,8 @@ public partial class SettingsWindow : Window
 
     private void ResetPosBtn_Click(object sender, RoutedEventArgs e) => _onResetPosition();
 
+    private void TestNotifBtn_Click(object sender, RoutedEventArgs e) => _onTestNotification?.Invoke();
+
     private void ResetDefaultsBtn_Click(object sender, RoutedEventArgs e)
     {
         var fresh = new AppSettings
@@ -319,6 +331,9 @@ public partial class SettingsWindow : Window
         _settings.AnimateAlbumArt = fresh.AnimateAlbumArt;
         _settings.LiveVideoBackdrop = fresh.LiveVideoBackdrop;
         _settings.ShowSystemLiveHud = fresh.ShowSystemLiveHud;
+        _settings.ShowAppNotifications = fresh.ShowAppNotifications;
+        _settings.FilterSystemNotifications = fresh.FilterSystemNotifications;
+        _settings.NotificationDurationSeconds = fresh.NotificationDurationSeconds;
         _settings.ShowWeather = fresh.ShowWeather;
         _settings.ShowIdleWallpaper = fresh.ShowIdleWallpaper;
         _settings.PomodoroFocusMinutes = fresh.PomodoroFocusMinutes;

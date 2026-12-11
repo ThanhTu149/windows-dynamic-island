@@ -21,10 +21,13 @@ public sealed class AppSettings
     public string BorderStyle { get; set; } = "Aurora"; // Aurora, BassGlow, Minimal
     public bool BassGlowBorder { get; set; } = true;
 
-    // v3.0 / v3.2 Live Lyrics, System HUD & Dynamic Motion
+    // v3.0 / v3.2 / v4.1 Live Lyrics, System HUD, App Notifications & Dynamic Motion
     public bool ShowLiveLyrics { get; set; } = true;
     public double LyricsOffsetSeconds { get; set; } = 0.0;
     public bool ShowSystemLiveHud { get; set; } = true;
+    public bool ShowAppNotifications { get; set; } = true;
+    public bool FilterSystemNotifications { get; set; } = true;
+    public double NotificationDurationSeconds { get; set; } = 5.5;
     public bool ShowWeather { get; set; } = true;
     public string WeatherCity { get; set; } = ""; // Empty = auto-detect by IP
     public bool AnimateAlbumArt { get; set; } = true;

@@ -289,6 +289,55 @@
                                VerticalAlignment="Center" Margin="8,0,0,0"/>
                 </Grid>
 
+                <!-- ================= APP LIVE NOTIFICATION BANNER (368x58, CornerRadius=29) ================= -->
+                <Grid x:Name="NotificationHudView" Visibility="Collapsed" Margin="14,0,13,0" Cursor="Hand"
+                      PreviewMouseLeftButtonDown="NotificationHudView_MouseDown">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Colored Apple App Squircle Badge (34x34, r=10) -->
+                    <Border x:Name="NotifBadgeBorder" Grid.Column="0" Width="34" Height="34" CornerRadius="10"
+                            Background="#3838BDF8" BorderBrush="#9638BDF8" BorderThickness="1"
+                            VerticalAlignment="Center">
+                        <TextBlock x:Name="NotifBadgeText" Text="✦" Foreground="#FF7DD3FC"
+                                   FontSize="13.5" FontWeight="Bold"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+
+                    <!-- App Name + Title + Body -->
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="10,0,8,0">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock x:Name="NotifAppNameText" Text="Antigravity" Foreground="#FF38BDF8"
+                                           FontSize="10" FontWeight="Bold" VerticalAlignment="Center"/>
+                                <TextBlock Text=" · " Foreground="#66FFFFFF" FontSize="10" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="NotifTitleText" Text="Agent finished task" Foreground="#F8FFFFFF"
+                                           FontSize="11.2" FontWeight="Bold" TextTrimming="CharacterEllipsis"
+                                           MaxWidth="175" VerticalAlignment="Center"/>
+                            </StackPanel>
+                            <TextBlock x:Name="NotifTimeText" Grid.Column="1" Text="Vừa xong" Foreground="#7AFFFFFF"
+                                       FontSize="9.5" FontWeight="Medium" VerticalAlignment="Center" Margin="6,0,0,0"/>
+                        </Grid>
+                        <TextBlock x:Name="NotifBodyText" Text="Đã hoàn thành xong tác vụ của bạn"
+                                   Foreground="#C4FFFFFF" FontSize="10.5" FontWeight="Normal"
+                                   TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
+                    </StackPanel>
+
+                    <!-- Circular Glass Dismiss Button -->
+                    <Button x:Name="NotifDismissBtn" Grid.Column="2" Style="{StaticResource IslandIconButton}"
+                            Width="22" Height="22" Background="#16FFFFFF" BorderBrush="#22FFFFFF" BorderThickness="0.7"
+                            PreviewMouseLeftButtonDown="NotifDismissBtn_MouseDown" ToolTip="Ẩn thông báo">
+                        <TextBlock Text="✕" Foreground="#B8FFFFFF" FontSize="9.5" FontWeight="Bold"/>
+                    </Button>
+                </Grid>
+
                 <!-- ================= STATE 3: UNIFIED 5-TAB EXPANDED CARD (464x234) ================= -->
                 <Grid x:Name="ExpandedShellView" Visibility="Collapsed" Margin="18,12,18,13">
                     <Grid.RowDefinitions>
@@ -296,7 +345,7 @@
                         <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
 
-                    <!-- Top Capsule Navigation Bar (Mathematically Centered: 26px Left | * Center | 26px Gear) -->
+                    <!-- Top Capsule Navigation Bar (Mathematically Centered: 26px Bell | * Center | 26px Gear) -->
                     <Grid Grid.Row="0" Margin="0,0,0,10">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="26"/>
@@ -304,8 +353,27 @@
                             <ColumnDefinition Width="26"/>
                         </Grid.ColumnDefinitions>
 
-                        <Viewbox x:Name="LockIndicatorIcon" Grid.Column="0" Width="12" Height="12"
-                                 HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" ToolTip="Đã khóa vị trí">
+                        <!-- Symmetrical Apple Glass Notification Bell Button with Unread Dot -->
+                        <Grid Grid.Column="0" Width="26" Height="26" VerticalAlignment="Center" HorizontalAlignment="Center">
+                            <Button x:Name="NotificationBellBtn" Style="{StaticResource IslandIconButton}"
+                                    Width="26" Height="26" Background="#12FFFFFF" BorderBrush="#1CFFFFFF" BorderThickness="0.75"
+                                    PreviewMouseLeftButtonDown="NotificationBellBtn_MouseDown" ToolTip="Thông báo gần đây từ các ứng dụng">
+                                <Viewbox Width="13" Height="13">
+                                    <Canvas Width="24" Height="24">
+                                        <Path x:Name="NotifBellPath" Fill="#C2FFFFFF"
+                                              Data="M 12,2.5 C 8.4,2.5 5.5,5.4 5.5,9.0 L 5.5,14.2 L 3.8,16.5 C 3.4,17.0 3.8,17.8 4.5,17.8 L 19.5,17.8 C 20.2,17.8 20.6,17.0 20.2,16.5 L 18.5,14.2 L 18.5,9.0 C 18.5,5.4 15.6,2.5 12,2.5 Z M 9.6,19.3 C 10.0,20.6 10.9,21.5 12,21.5 C 13.1,21.5 14.0,20.6 14.4,19.3 Z"/>
+                                    </Canvas>
+                                </Viewbox>
+                            </Button>
+                            <Ellipse x:Name="NotifUnreadDot" Width="7" Height="7" Fill="#FFFF453A"
+                                     Stroke="#FF000000" StrokeThickness="1.2"
+                                     HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,1,1,0"
+                                     IsHitTestVisible="False" Visibility="Collapsed"/>
+                        </Grid>
+
+                        <Viewbox x:Name="LockIndicatorIcon" Grid.Column="1" Width="11" Height="11"
+                                 HorizontalAlignment="Left" VerticalAlignment="Center" Margin="6,0,0,0"
+                                 Visibility="Collapsed" ToolTip="Đã khóa vị trí">
                             <Canvas Width="24" Height="24">
                                 <Path Fill="#88FFFFFF" Data="M 7,10 L 7,7 C 7,4.2 9.2,2 12,2 C 14.8,2 17,4.2 17,7 L 17,10 L 18,10 C 19.1,10 20,10.9 20,12 L 20,20 C 20,21.1 19.1,22 18,22 L 6,22 C 4.9,22 4,21.1 4,20 L 4,12 C 4,10.9 4.9,10 6,10 Z M 9,10 L 15,10 L 15,7 C 15,5.3 13.7,4 12,4 C 10.3,4 9,5.3 9,7 Z"/>
                             </Canvas>
@@ -888,6 +956,44 @@
                                     </StackPanel>
                                 </StackPanel>
                             </StackPanel>
+                        </Border>
+                    </Grid>
+
+                    <!-- ================= TAB 5: NOTIFICATION CENTER DRAWER (BELL BUTTON) ================= -->
+                    <Grid x:Name="ExpandedNotificationsContent" Grid.Row="1" Visibility="Collapsed">
+                        <Border Background="#0EFFFFFF" BorderBrush="#1CFFFFFF" BorderThickness="0.9"
+                                CornerRadius="15" Padding="11,9">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="*"/>
+                                </Grid.RowDefinitions>
+
+                                <Grid Grid.Row="0" Margin="0,0,0,8">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Ellipse Width="6" Height="6" Fill="#FF38BDF8" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                        <TextBlock Text="THÔNG BÁO ỨNG DỤNG" Foreground="#EB64D2FF" FontSize="9.5" FontWeight="Bold" VerticalAlignment="Center"/>
+                                        <TextBlock x:Name="NotifCountLabel" Text="· 0 tin" Foreground="#7AFFFFFF" FontSize="9.5" FontWeight="Medium" VerticalAlignment="Center" Margin="5,0,0,0"/>
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                        <Button Style="{StaticResource TextLinkButton}" Content="Thử mẫu" Foreground="#FF64D2FF"
+                                                Margin="0,0,8,0" Click="NotifTestBtn_Click"/>
+                                        <Button Style="{StaticResource TextLinkButton}" Content="Xóa hết"
+                                                Click="NotifClearAllBtn_Click"/>
+                                    </StackPanel>
+                                </Grid>
+
+                                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                    <StackPanel x:Name="NotifHistoryPanel"/>
+                                </ScrollViewer>
+
+                                <StackPanel x:Name="NotifEmptyHint" Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center">
+                                    <TextBlock Text="Chưa có thông báo nào gần đây" Foreground="#B8FFFFFF"
+                                               FontSize="11.5" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                                    <TextBlock Text="Tự động bắt thông báo từ Antigravity, ChatGPT, DeepSeek, Zalo, Discord..."
+                                               Foreground="#66FFFFFF" FontSize="10" HorizontalAlignment="Center" Margin="0,3,0,0"/>
+                                </StackPanel>
+                            </Grid>
                         </Border>
                     </Grid>
                 </Grid>

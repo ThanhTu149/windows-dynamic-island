@@ -155,7 +155,8 @@ public partial class App : System.Windows.Application
             {
                 SetStartupEnabled(enable);
                 if (_startupItem != null) _startupItem.Checked = enable;
-            });
+            },
+            () => _mainWindow?.ShowSampleNotification());
 
         _settingsWindow.Closed += (_, _) => _settingsWindow = null;
         _settingsWindow.Show();

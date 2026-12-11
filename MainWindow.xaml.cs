@@ -57,11 +57,13 @@ public partial class MainWindow : Window
     private readonly WeatherService _weatherService = new();
     private readonly ClipboardHistoryService _clipboardService = new();
     private readonly YouTubeVideoBackdropService _youtubeBackdrop = new();
+    private readonly NotificationListenerService _notificationService = new();
 
     private readonly DispatcherTimer _animTimer;
     private readonly DispatcherTimer _collapseDelayTimer;
     private readonly DispatcherTimer _volumeHudTimer;
     private readonly DispatcherTimer _systemHudTimer;
+    private readonly DispatcherTimer _notifHudTimer;
     private readonly DispatcherTimer _noteSaveTimer;
     private readonly DispatcherTimer _noteIdleCollapseTimer;
     private readonly DispatcherTimer _trackLookupTimer;
@@ -95,7 +97,12 @@ public partial class MainWindow : Window
     private bool _isExternalFileDragging;
     private bool _isVolumeHudVisible;
     private bool _isSystemHudVisible;
-    private Color _systemHudBorderColor = Color.FromRgb(74, 222, 128);
+    private bool _isNotifHudVisible;
+    private Color _systemHudBorderColor = Color.FromRgb(48, 209, 88);
+    private Color _notifBorderColor = Color.FromRgb(56, 189, 248);
+    private int _unreadNotifCount;
+    private int _lastTabBeforeNotif;
+    private int _sampleNotifIndex;
     private bool _isManuallyHidden;
     private DateTime _lastMediaActiveAt = DateTime.MinValue;
     private DateTime _lastAudioPeakAt = DateTime.MinValue;
@@ -244,6 +251,10 @@ public partial class MainWindow : Window
                 RebuildClipboardUi();
                 LoadIdleWallpaperIfNeeded();
                 RefreshBackdropSourceAndOpacity();
+                _notificationService.FilterSystemNoise = _settings.FilterSystemNotifications;
+                _notificationService.NotificationReceived += OnAppNotificationReceived;
+                _notificationService.HistoryChanged += () => Dispatcher.BeginInvoke(RebuildNotificationsUi);
+                _notificationService.Start();
                 await _mediaService.InitializeAsync();
                 _ = RefreshWeatherAsync(force: true);
             }));
@@ -282,6 +293,13 @@ public partial class MainWindow : Window
             _isSystemHudVisible = false;
             ApplyActiveViewVisibility();
             AnimateToCurrentStateSize(isExpanding: false);
+        };
+
+        _notifHudTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5.5) };
+        _notifHudTimer.Tick += (_, _) =>
+        {
+            _notifHudTimer.Stop();
+            DismissNotificationHud();
         };
 
         _noteSaveTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
@@ -351,6 +369,10 @@ public partial class MainWindow : Window
             : _settings.IdleGreeting;
 
         LockIndicatorIcon.Visibility = _settings.LockPosition ? Visibility.Visible : Visibility.Collapsed;
+        _notificationService.FilterSystemNoise = _settings.FilterSystemNotifications;
+        _notifHudTimer.Interval = TimeSpan.FromSeconds(Math.Clamp(_settings.NotificationDurationSeconds, 3.0, 10.0));
+        if (!_settings.ShowAppNotifications && _isNotifHudVisible)
+            DismissNotificationHud();
 
         if (_builtVisualizerStyle != _settings.VisualizerStyle)
             RebuildVisualizerBars(_settings.VisualizerStyle);
@@ -837,7 +859,7 @@ public partial class MainWindow : Window
 
         bool auroraActive = _settings.BorderStyle == "Aurora" && (isPlayingAudio || _currentState == IslandVisualState.Expanded);
         bool needFast = isPlayingAudio || _isHovered || _isDragging || auroraActive
-                        || _isSystemHudVisible || _isVolumeHudVisible
+                        || _isSystemHudVisible || _isVolumeHudVisible || _isNotifHudVisible
                         || (_latestSmtc.HasSession && _latestSmtc.IsPlaying)
                         || DateTime.UtcNow < _pomoFlashUntilUtc;
         SetTimerHighFreq(needFast);
@@ -1161,6 +1183,14 @@ public partial class MainWindow : Window
         {
             double pulse = 0.5 + 0.5 * Math.Sin(DateTime.UtcNow.Millisecond * 0.025);
             _solidBorderBrush.Color = Color.FromArgb((byte)(120 + 135 * pulse), 251, 113, 133);
+            if (!ReferenceEquals(IslandShell.BorderBrush, _solidBorderBrush))
+                IslandShell.BorderBrush = _solidBorderBrush;
+            return;
+        }
+
+        if (_isNotifHudVisible)
+        {
+            _solidBorderBrush.Color = Color.FromArgb(210, _notifBorderColor.R, _notifBorderColor.G, _notifBorderColor.B);
             if (!ReferenceEquals(IslandShell.BorderBrush, _solidBorderBrush))
                 IslandShell.BorderBrush = _solidBorderBrush;
             return;
@@ -1542,13 +1572,15 @@ public partial class MainWindow : Window
     private void ApplyActiveViewVisibility()
     {
         bool inCompact = _currentState is IslandVisualState.IdlePill or IslandVisualState.CompactAudio;
-        bool showSysHud = _isSystemHudVisible && inCompact;
-        bool showVolHud = !showSysHud && _isVolumeHudVisible && inCompact;
+        bool showNotifHud = _isNotifHudVisible && inCompact;
+        bool showSysHud = !showNotifHud && _isSystemHudVisible && inCompact;
+        bool showVolHud = !showNotifHud && !showSysHud && _isVolumeHudVisible && inCompact;
 
+        NotificationHudView.Visibility = showNotifHud ? Visibility.Visible : Visibility.Collapsed;
         SystemHudView.Visibility = showSysHud ? Visibility.Visible : Visibility.Collapsed;
         VolumeHudView.Visibility = showVolHud ? Visibility.Visible : Visibility.Collapsed;
-        IdlePillView.Visibility = !showSysHud && !showVolHud && _currentState == IslandVisualState.IdlePill ? Visibility.Visible : Visibility.Collapsed;
-        CompactAudioView.Visibility = !showSysHud && !showVolHud && _currentState == IslandVisualState.CompactAudio ? Visibility.Visible : Visibility.Collapsed;
+        IdlePillView.Visibility = !showNotifHud && !showSysHud && !showVolHud && _currentState == IslandVisualState.IdlePill ? Visibility.Visible : Visibility.Collapsed;
+        CompactAudioView.Visibility = !showNotifHud && !showSysHud && !showVolHud && _currentState == IslandVisualState.CompactAudio ? Visibility.Visible : Visibility.Collapsed;
         ExpandedShellView.Visibility = _currentState == IslandVisualState.Expanded ? Visibility.Visible : Visibility.Collapsed;
 
         if (_currentState == IslandVisualState.Expanded)
@@ -1557,8 +1589,9 @@ public partial class MainWindow : Window
 
     private void SelectTab(int tabIndex, bool animate = false)
     {
-        int clamped = Math.Clamp(tabIndex, 0, 4);
+        int clamped = Math.Clamp(tabIndex, 0, 5);
         bool changed = clamped != _activeTab;
+        if (clamped < 5) _lastTabBeforeNotif = clamped;
         _activeTab = clamped;
 
         if (_activeTab != 3 && _isEditingNote)
@@ -1579,6 +1612,25 @@ public partial class MainWindow : Window
             tabs[i].Foreground = i == _activeTab ? activeFg : inactiveFg;
         }
 
+        // Highlight symmetrical Bell button when Notification Center (Tab 5) is open
+        bool isNotifOpen = _activeTab == 5;
+        NotificationBellBtn.Background = isNotifOpen
+            ? CreateFrozenBrush(Color.FromArgb(58, 255, 255, 255))
+            : CreateFrozenBrush(Color.FromArgb(18, 255, 255, 255));
+        NotificationBellBtn.BorderBrush = isNotifOpen
+            ? CreateFrozenBrush(Color.FromArgb(72, 255, 255, 255))
+            : CreateFrozenBrush(Color.FromArgb(28, 255, 255, 255));
+        NotifBellPath.Fill = isNotifOpen
+            ? System.Windows.Media.Brushes.White
+            : CreateFrozenBrush(Color.FromArgb(194, 255, 255, 255));
+
+        if (isNotifOpen)
+        {
+            _unreadNotifCount = 0;
+            NotifUnreadDot.Visibility = Visibility.Collapsed;
+            RebuildNotificationsUi();
+        }
+
         UpdateExpandedTabPanels();
 
         if (animate && changed)
@@ -1589,7 +1641,8 @@ public partial class MainWindow : Window
                 1 => ExpandedShelfContent,
                 2 => ExpandedPomodoroContent,
                 3 => ExpandedNotesContent,
-                _ => ExpandedSystemContent
+                4 => ExpandedSystemContent,
+                _ => ExpandedNotificationsContent
             };
             AnimateTabEntrance(activePanel);
         }
@@ -1616,6 +1669,7 @@ public partial class MainWindow : Window
         ExpandedPomodoroContent.Visibility = _activeTab == 2 ? Visibility.Visible : Visibility.Collapsed;
         ExpandedNotesContent.Visibility = _activeTab == 3 ? Visibility.Visible : Visibility.Collapsed;
         ExpandedSystemContent.Visibility = _activeTab == 4 ? Visibility.Visible : Visibility.Collapsed;
+        ExpandedNotificationsContent.Visibility = _activeTab == 5 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void OnSlowTick(object? sender, EventArgs e)
@@ -1651,6 +1705,8 @@ public partial class MainWindow : Window
         EvaluateVisualState();
 
         _slowTickCounter++;
+        if (_slowTickCounter % 2 == 0 && _settings.ShowAppNotifications && !_isManuallyHidden)
+            _notificationService.CheckForNewNotificationsIfChanged();
         int smtcPollInterval = (_latestSmtc.HasSession && _latestSmtc.IsPlaying) ? 2 : 6;
         if (_slowTickCounter % smtcPollInterval == 0)
             _ = _mediaService.RefreshAsync();
@@ -2423,6 +2479,293 @@ public partial class MainWindow : Window
         }
     }
 
+    // ==================== APP NOTIFICATIONS LIVE BANNER & CENTER ====================
+
+    private void OnAppNotificationReceived(AppNotificationItem item)
+    {
+        Dispatcher.BeginInvoke(() =>
+        {
+            if (!_settings.ShowAppNotifications || _isManuallyHidden) return;
+
+            if (_currentState != IslandVisualState.Expanded || _activeTab != 5)
+            {
+                _unreadNotifCount++;
+                NotifUnreadDot.Visibility = Visibility.Visible;
+            }
+
+            if (_currentState != IslandVisualState.Expanded)
+            {
+                ShowNotificationBanner(item);
+            }
+            else if (_activeTab == 5)
+            {
+                RebuildNotificationsUi();
+            }
+        });
+    }
+
+    private void ShowNotificationBanner(AppNotificationItem item)
+    {
+        var accent = item.AccentColor;
+        NotifBadgeBorder.Background = CreateFrozenBrush(Color.FromArgb(56, accent.R, accent.G, accent.B));
+        NotifBadgeBorder.BorderBrush = CreateFrozenBrush(Color.FromArgb(145, accent.R, accent.G, accent.B));
+        NotifBadgeText.Text = item.BadgeText;
+        NotifBadgeText.Foreground = CreateFrozenBrush(Color.FromRgb(
+            (byte)Math.Min(255, accent.R + 65),
+            (byte)Math.Min(255, accent.G + 65),
+            (byte)Math.Min(255, accent.B + 65)));
+
+        NotifAppNameText.Text = item.AppName;
+        NotifAppNameText.Foreground = CreateFrozenBrush(accent);
+        NotifTitleText.Text = string.IsNullOrWhiteSpace(item.Title) ? item.AppName : item.Title;
+        NotifBodyText.Text = item.Body;
+        NotifBodyText.Visibility = string.IsNullOrWhiteSpace(item.Body) ? Visibility.Collapsed : Visibility.Visible;
+        NotifTimeText.Text = "Vừa xong";
+
+        _notifBorderColor = accent;
+        _isNotifHudVisible = true;
+        _isSystemHudVisible = false;
+        _isVolumeHudVisible = false;
+        SetTimerHighFreq(true);
+        ApplyActiveViewVisibility();
+
+        double s = _settings.GetScaleFactor();
+        double targetW = 368 * s;
+        double targetH = (string.IsNullOrWhiteSpace(item.Body) ? 48 : 58) * s;
+        IslandShell.BeginAnimation(WidthProperty, new DoubleAnimation(targetW, TimeSpan.FromMilliseconds(280))
+        {
+            EasingFunction = new BackEase { EasingMode = EasingMode.EaseOut, Amplitude = 0.20 }
+        });
+        IslandShell.BeginAnimation(HeightProperty, new DoubleAnimation(targetH, TimeSpan.FromMilliseconds(260))
+        {
+            EasingFunction = new BackEase { EasingMode = EasingMode.EaseOut, Amplitude = 0.16 }
+        });
+
+        _notifHudTimer.Stop();
+        _notifHudTimer.Interval = TimeSpan.FromSeconds(Math.Clamp(_settings.NotificationDurationSeconds, 3.0, 10.0));
+        _notifHudTimer.Start();
+    }
+
+    private void DismissNotificationHud()
+    {
+        if (!_isNotifHudVisible) return;
+        _notifHudTimer.Stop();
+        _isNotifHudVisible = false;
+        ApplyActiveViewVisibility();
+        if (_currentState != IslandVisualState.Expanded)
+            AnimateToCurrentStateSize(isExpanding: false);
+    }
+
+    public void ShowSampleNotification()
+    {
+        var samples = new (string AppId, string AppName, string Badge, Color Accent, string Title, string Body)[]
+        {
+            ("electron.app.Antigravity", "Antigravity", "✦", Color.FromRgb(56, 189, 248),
+             "Agent finished task", "Đã hoàn thành tích hợp thông báo siêu nhẹ cho Dynamic Island!"),
+            ("OpenAI.ChatGPT", "ChatGPT", "AI", Color.FromRgb(16, 163, 127),
+             "Đã trả lời xong", "Bản tóm tắt giải thuật điều chế AM và code MATLAB của bạn đã sẵn sàng."),
+            ("chat.deepseek.com", "DeepSeek", "DS", Color.FromRgb(77, 107, 254),
+             "DeepSeek-R1 hoàn tất", "Đã phân tích xong bài toán và tối ưu độ phức tạp xuống O(n log n).")
+        };
+
+        var pick = samples[_sampleNotifIndex % samples.Length];
+        _sampleNotifIndex++;
+
+        var item = new AppNotificationItem(
+            Id: DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+            AppId: pick.AppId,
+            AppName: pick.AppName,
+            BadgeText: pick.Badge,
+            AccentColor: pick.Accent,
+            Title: pick.Title,
+            Body: pick.Body,
+            ReceivedAtLocal: DateTime.Now,
+            IsSystemNoise: false);
+
+        // Collapse briefly if not actively hovering on the island so the user immediately sees the live pill pop
+        if (_currentState == IslandVisualState.Expanded && !_isHovered)
+        {
+            _isPinnedOpen = false;
+            _currentState = HasActiveAudioOrMedia() ? IslandVisualState.CompactAudio : IslandVisualState.IdlePill;
+        }
+
+        _notificationService.AddSyntheticNotification(item);
+    }
+
+    private void RebuildNotificationsUi()
+    {
+        NotifHistoryPanel.Children.Clear();
+        var items = _notificationService.History;
+        NotifCountLabel.Text = $"· {items.Count} tin";
+        NotifEmptyHint.Visibility = items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+
+        foreach (var item in items)
+        {
+            var accent = item.AccentColor;
+            var card = new Border
+            {
+                Background = CreateFrozenBrush(Color.FromArgb(18, 255, 255, 255)),
+                BorderBrush = CreateFrozenBrush(Color.FromArgb(30, 255, 255, 255)),
+                BorderThickness = new Thickness(0.8),
+                CornerRadius = new CornerRadius(12),
+                Padding = new Thickness(9, 7, 9, 7),
+                Margin = new Thickness(0, 0, 0, 6)
+            };
+
+            var grid = new Grid();
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+            var badge = new Border
+            {
+                Width = 28,
+                Height = 28,
+                CornerRadius = new CornerRadius(8.5),
+                Background = CreateFrozenBrush(Color.FromArgb(52, accent.R, accent.G, accent.B)),
+                BorderBrush = CreateFrozenBrush(Color.FromArgb(130, accent.R, accent.G, accent.B)),
+                BorderThickness = new Thickness(0.85),
+                VerticalAlignment = VerticalAlignment.Top,
+                Margin = new Thickness(0, 1, 9, 0),
+                Child = new TextBlock
+                {
+                    Text = item.BadgeText,
+                    Foreground = CreateFrozenBrush(Color.FromRgb(
+                        (byte)Math.Min(255, accent.R + 65),
+                        (byte)Math.Min(255, accent.G + 65),
+                        (byte)Math.Min(255, accent.B + 65))),
+                    FontSize = 10.5,
+                    FontWeight = FontWeights.Bold,
+                    HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center
+                }
+            };
+            Grid.SetColumn(badge, 0);
+
+            var content = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            Grid.SetColumn(content, 1);
+
+            var topRow = new Grid();
+            topRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            topRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            var titleStack = new StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal };
+            titleStack.Children.Add(new TextBlock
+            {
+                Text = item.AppName,
+                Foreground = CreateFrozenBrush(accent),
+                FontSize = 9.8,
+                FontWeight = FontWeights.Bold,
+                VerticalAlignment = VerticalAlignment.Center
+            });
+            titleStack.Children.Add(new TextBlock
+            {
+                Text = " · ",
+                Foreground = CreateFrozenBrush(Color.FromArgb(95, 255, 255, 255)),
+                FontSize = 9.8,
+                VerticalAlignment = VerticalAlignment.Center
+            });
+            titleStack.Children.Add(new TextBlock
+            {
+                Text = item.Title,
+                Foreground = CreateFrozenBrush(Color.FromArgb(245, 255, 255, 255)),
+                FontSize = 10.5,
+                FontWeight = FontWeights.SemiBold,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                MaxWidth = 215,
+                VerticalAlignment = VerticalAlignment.Center
+            });
+            Grid.SetColumn(titleStack, 0);
+
+            var timeBlock = new TextBlock
+            {
+                Text = FormatRelativeTime(item.ReceivedAtLocal),
+                Foreground = CreateFrozenBrush(Color.FromArgb(115, 255, 255, 255)),
+                FontSize = 9.2,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(6, 0, 0, 0)
+            };
+            Grid.SetColumn(timeBlock, 1);
+
+            topRow.Children.Add(titleStack);
+            topRow.Children.Add(timeBlock);
+            content.Children.Add(topRow);
+
+            if (!string.IsNullOrWhiteSpace(item.Body))
+            {
+                content.Children.Add(new TextBlock
+                {
+                    Text = item.Body,
+                    Foreground = CreateFrozenBrush(Color.FromArgb(178, 255, 255, 255)),
+                    FontSize = 10,
+                    TextWrapping = TextWrapping.Wrap,
+                    MaxHeight = 29,
+                    TextTrimming = TextTrimming.CharacterEllipsis,
+                    Margin = new Thickness(0, 2, 0, 0)
+                });
+            }
+
+            grid.Children.Add(badge);
+            grid.Children.Add(content);
+            card.Child = grid;
+            NotifHistoryPanel.Children.Add(card);
+        }
+    }
+
+    private static string FormatRelativeTime(DateTime localTime)
+    {
+        var diff = DateTime.Now - localTime;
+        if (diff.TotalSeconds < 45) return "Vừa xong";
+        if (diff.TotalMinutes < 60) return $"{(int)Math.Max(1, diff.TotalMinutes)}p trước";
+        if (diff.TotalHours < 24) return localTime.ToString("HH:mm");
+        return localTime.ToString("dd/MM HH:mm");
+    }
+
+    private void NotificationBellBtn_MouseDown(object sender, MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+        if (_activeTab == 5)
+            SelectTab(_lastTabBeforeNotif, animate: true);
+        else
+            SelectTab(5, animate: true);
+    }
+
+    private void NotificationHudView_MouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.OriginalSource is DependencyObject dep && FindParent<System.Windows.Controls.Button>(dep) != null)
+            return;
+        e.Handled = true;
+        _notifHudTimer.Stop();
+        _isNotifHudVisible = false;
+        _isPinnedOpen = false;
+        _isHovered = true;
+        SelectTab(5, animate: true);
+        EvaluateVisualState();
+    }
+
+    private void NotifDismissBtn_MouseDown(object sender, MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+        DismissNotificationHud();
+    }
+
+    private void NotifTestBtn_Click(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        // Collapse cleanly so the user immediately sees the live notification pill pop!
+        _isHovered = false;
+        _isPinnedOpen = false;
+        _currentState = HasActiveAudioOrMedia() ? IslandVisualState.CompactAudio : IslandVisualState.IdlePill;
+        ShowSampleNotification();
+    }
+
+    private void NotifClearAllBtn_Click(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        _unreadNotifCount = 0;
+        NotifUnreadDot.Visibility = Visibility.Collapsed;
+        _notificationService.ClearHistory();
+    }
+
     // ==================== INTERACTION & WIN32 1:1 DRAG ====================
 
     private void IslandShell_MouseEnter(object sender, System.Windows.Input.MouseEventArgs e)
@@ -2432,6 +2775,14 @@ public partial class MainWindow : Window
         SetTimerHighFreq(true);
         _collapseDelayTimer.Stop();
         _noteIdleCollapseTimer.Stop();
+
+        // While a live notification banner is displayed, hovering pauses auto-dismiss so user can read or click it!
+        if (_isNotifHudVisible && _currentState != IslandVisualState.Expanded)
+        {
+            _notifHudTimer.Stop();
+            return;
+        }
+
         _isVolumeHudVisible = false;
         _isSystemHudVisible = false;
         EvaluateVisualState();
@@ -2441,6 +2792,14 @@ public partial class MainWindow : Window
     {
         if (_isDragging) return;
         _isHovered = false;
+
+        if (_isNotifHudVisible && _currentState != IslandVisualState.Expanded)
+        {
+            _notifHudTimer.Stop();
+            _notifHudTimer.Interval = TimeSpan.FromMilliseconds(1300);
+            _notifHudTimer.Start();
+            return;
+        }
 
         if (_isEditingNote)
         {
@@ -2467,7 +2826,9 @@ public partial class MainWindow : Window
                 || IsInsideElement(dep, IdleVolTrack)
                 || IsInsideElement(dep, ShelfItemsPanel)
                 || IsInsideElement(dep, QuickNoteBox)
-                || IsInsideElement(dep, ClipboardListPanel))
+                || IsInsideElement(dep, ClipboardListPanel)
+                || IsInsideElement(dep, NotifHistoryPanel)
+                || IsInsideElement(dep, NotificationHudView))
             {
                 return;
             }
@@ -2562,7 +2923,7 @@ public partial class MainWindow : Window
 
     private void IslandShell_MouseWheel(object sender, MouseWheelEventArgs e)
     {
-        if (_currentState == IslandVisualState.Expanded && (_activeTab == 1 || _activeTab == 3))
+        if (_currentState == IslandVisualState.Expanded && (_activeTab == 1 || _activeTab == 3 || _activeTab == 5))
             return;
 
         float delta = e.Delta > 0 ? 0.04f : -0.04f;
@@ -2720,6 +3081,7 @@ public partial class MainWindow : Window
         _collapseDelayTimer.Stop();
         _volumeHudTimer.Stop();
         _systemHudTimer.Stop();
+        _notifHudTimer.Stop();
         _noteSaveTimer.Stop();
         _noteIdleCollapseTimer.Stop();
         _trackLookupTimer.Stop();
@@ -2727,6 +3089,8 @@ public partial class MainWindow : Window
         StopBackdropVideo();
         _youtubeBackdrop.FrameReady -= OnYouTubeBackdropFrameReady;
         _youtubeBackdrop.VideoReadyStateChanged -= OnYouTubeVideoReadyChanged;
+        _notificationService.NotificationReceived -= OnAppNotificationReceived;
+        _notificationService.Dispose();
         _clipboardService.Dispose();
         _youtubeBackdrop.Dispose();
         _mediaService.Dispose();
