@@ -5,9 +5,9 @@ public sealed class AppSettings
     // Appearance & layout
     public string ScalePreset { get; set; } = "Standard"; // Compact, Standard, Large
     public double CornerRadiusMax { get; set; } = 34.0;
-    public double BackdropBlurRadius { get; set; } = 16.0;
+    public double BackdropBlurRadius { get; set; } = 4.0;
     public double BackdropOpacity { get; set; } = 0.88;
-    public double BackdropDarkness { get; set; } = 0.48;
+    public double BackdropDarkness { get; set; } = 0.46;
     public bool LockPosition { get; set; } = false;
     public bool AutoHideOnFullscreen { get; set; } = false;
     public double? SavedLeft { get; set; }

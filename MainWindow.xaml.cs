@@ -56,7 +56,7 @@ public partial class MainWindow : Window
     private readonly LyricsService _lyricsService = new();
     private readonly WeatherService _weatherService = new();
     private readonly ClipboardHistoryService _clipboardService = new();
-    private readonly YouTubeVideoBackdropService _youtubeBackdrop = new();
+    private readonly YouTubeThumbnailService _youtubeThumb = new();
     private readonly NotificationListenerService _notificationService = new();
 
     private readonly DispatcherTimer _animTimer;
@@ -74,8 +74,8 @@ public partial class MainWindow : Window
     private ActiveAudioAppInfo? _fallbackAudioApp;
     private BitmapImage? _idleWallpaperImage;
     private string _loadedIdleWallpaperPath = "";
-    private bool _idleWallpaperIsVideo;
-    private bool _isVideoPlaying;
+    private BitmapSource? _youtubeHdBackdrop;
+    private string _youtubeHdTrackKey = "";
 
     // Live Lyrics state
     private string _lastLyricsTrackKey = "";
@@ -84,8 +84,6 @@ public partial class MainWindow : Window
     private readonly Dictionary<string, double> _perTrackLyricOffsets = new(StringComparer.OrdinalIgnoreCase);
     private DateTime _lyricSyncToastUntilUtc = DateTime.MinValue;
     private string _lyricSyncToastText = "";
-    private bool _isYouTubeVideoVisible;
-    private DateTime _lastYouTubeSyncUtc = DateTime.MinValue;
 
     // Visual & interaction state
     private IslandVisualState _currentState = IslandVisualState.IdlePill;
@@ -114,19 +112,6 @@ public partial class MainWindow : Window
     private double _artScaleCurrent = 1.0;
     private double _artBobCurrent;
     private Color _artworkAccent = Color.FromRgb(96, 165, 250);
-
-    // Lightweight floating MV bokeh particles
-    private sealed class BokehParticle
-    {
-        public required System.Windows.Shapes.Ellipse Shape { get; init; }
-        public double X { get; set; }
-        public double Y { get; set; }
-        public double Vx { get; set; }
-        public double Vy { get; set; }
-        public double Phase { get; set; }
-        public double BaseOpacity { get; set; }
-    }
-    private readonly List<BokehParticle> _particles = new();
     private double _lastClipW = -1;
     private double _lastClipH = -1;
 
@@ -136,12 +121,18 @@ public partial class MainWindow : Window
     private bool? _lastPowerOnline;
     private bool _lowBatteryAlertShown;
     private int _slowTickCounter;
+    private int _animTickCounter;
     private bool _isHighFreqTimer = true;
     private bool _isSamplingSystem;
 
-    // Dynamic 5 / 7 / 9 FFT bars
+    // Dynamic 5 / 7 / 9 FFT bars (ScaleTransform avoids per-frame WPF Measure/Arrange layout thrashing!)
     private readonly List<Border> _compactEqBars = new();
     private readonly List<Border> _expandedEqBars = new();
+    private readonly List<ScaleTransform> _compactEqScales = new();
+    private readonly List<ScaleTransform> _expandedEqScales = new();
+    private readonly SolidColorBrush[] _reusableBarBrushes = Enumerable.Range(0, 9)
+        .Select(_ => new SolidColorBrush(Color.FromRgb(100, 210, 255)))
+        .ToArray();
     private string _builtVisualizerStyle = "";
 
     // Zero-allocation border brushes (Directional Specular Glass + Solid + Rotating Apple Intelligence Aurora)
@@ -232,15 +223,13 @@ public partial class MainWindow : Window
             RestoreSavedOrDefaultPosition();
             UpdateClockAndBattery(triggerHud: false);
             RebuildShelfUi();
-            InitBokehParticles();
             UpdatePomodoroUi();
             SelectTab(0, animate: false);
             UpdateRoundedClip(force: true);
 
             _clipboardService.HistoryChanged += () => Dispatcher.BeginInvoke(RebuildClipboardUi);
             _mediaService.SnapshotUpdated += OnSmtcSnapshotUpdated;
-            _youtubeBackdrop.FrameReady += OnYouTubeBackdropFrameReady;
-            _youtubeBackdrop.VideoReadyStateChanged += OnYouTubeVideoReadyChanged;
+            _youtubeThumb.ThumbnailReady += OnYouTubeThumbnailReady;
             SystemEvents.PowerModeChanged += OnPowerModeChanged;
 
             // Defer audio/SMTC/video/weather initialization right after first frame paints so the pill appears instantly!
@@ -262,7 +251,7 @@ public partial class MainWindow : Window
 
         _animTimer = new DispatcherTimer(DispatcherPriority.Render)
         {
-            Interval = TimeSpan.FromMilliseconds(25)
+            Interval = TimeSpan.FromMilliseconds(33)
         };
         _animTimer.Tick += OnAnimationTick;
         _animTimer.Start();
@@ -344,15 +333,16 @@ public partial class MainWindow : Window
         _settings = updated;
         if (persist) SettingsService.Save(_settings);
 
-        // Blur & Scrim
-        BackdropBlurEffect.Radius = Math.Clamp(_settings.BackdropBlurRadius, 0, 36);
-        BackdropVideoBlurEffect.Radius = Math.Clamp(_settings.BackdropBlurRadius * 0.45, 0, 18);
+        // Blur & Scrim (skip GPU blur shader completely when Radius == 0)
+        double blurR = Math.Clamp(_settings.BackdropBlurRadius, 0, 28);
+        BackdropBlurEffect.Radius = blurR;
+        BackdropArtImage.Effect = blurR > 0.1 ? BackdropBlurEffect : null;
 
         if (!_settings.LiveVideoBackdrop)
         {
-            _youtubeBackdrop.StopAndHide(unloadVideo: true);
-            SetYouTubeVideoVisible(false);
-            LiveVideoBackdropImage.Source = null;
+            _youtubeThumb.ClearActive();
+            _youtubeHdBackdrop = null;
+            _youtubeHdTrackKey = "";
         }
         else if (!deferHeavyAssets && _latestSmtc.HasSession && _latestSmtc.IsPlaying)
         {
@@ -361,7 +351,7 @@ public partial class MainWindow : Window
 
         UpdateBackdropScrimColors();
 
-        // Idle wallpaper (Image or Animated MP4!) & Greeting
+        // Static Idle wallpaper & Greeting
         if (!deferHeavyAssets)
             LoadIdleWallpaperIfNeeded();
         ExpandedGreetingText.Text = string.IsNullOrWhiteSpace(_settings.IdleGreeting)
@@ -418,29 +408,23 @@ public partial class MainWindow : Window
     private void LoadIdleWallpaperIfNeeded()
     {
         string path = _settings.IdleWallpaperPath?.Trim() ?? "";
+
+        // Automatically migrate legacy MP4 video path to its static PNG/JPG sibling for 0% idle CPU & minimal RAM
+        string ext = Path.GetExtension(path).ToLowerInvariant();
+        if (ext is ".mp4" or ".wmv" or ".mov" or ".avi")
+        {
+            string pngSibling = Path.ChangeExtension(path, ".png");
+            string jpgSibling = Path.ChangeExtension(path, ".jpg");
+            path = File.Exists(pngSibling) ? pngSibling
+                 : File.Exists(jpgSibling) ? jpgSibling
+                 : "";
+        }
+
         if (path == _loadedIdleWallpaperPath) return;
         _loadedIdleWallpaperPath = path;
         _idleWallpaperImage = null;
-        _idleWallpaperIsVideo = false;
-        StopBackdropVideo();
 
         if (string.IsNullOrEmpty(path) || !File.Exists(path)) return;
-
-        string ext = Path.GetExtension(path).ToLowerInvariant();
-        if (ext is ".mp4" or ".wmv" or ".mov" or ".avi" or ".gif")
-        {
-            _idleWallpaperIsVideo = true;
-            try
-            {
-                BackdropVideoPlayer.Source = new Uri(path, UriKind.Absolute);
-            }
-            catch (Exception ex)
-            {
-                Debug.WriteLine($"[IdleVideo] Failed loading {path}: {ex.Message}");
-                _idleWallpaperIsVideo = false;
-            }
-            return;
-        }
 
         try
         {
@@ -460,51 +444,13 @@ public partial class MainWindow : Window
         }
     }
 
-    private void BackdropVideoPlayer_MediaEnded(object sender, RoutedEventArgs e)
-    {
-        if (_isVideoPlaying)
-        {
-            BackdropVideoPlayer.Position = TimeSpan.Zero;
-            BackdropVideoPlayer.Play();
-        }
-    }
-
-    private void PlayBackdropVideo()
-    {
-        if (!_idleWallpaperIsVideo || string.IsNullOrEmpty(_loadedIdleWallpaperPath) || Visibility != Visibility.Visible) return;
-        BackdropVideoPlayer.Visibility = Visibility.Visible;
-        if (BackdropVideoPlayer.Source == null)
-        {
-            try { BackdropVideoPlayer.Source = new Uri(_loadedIdleWallpaperPath, UriKind.Absolute); } catch { return; }
-        }
-        if (!_isVideoPlaying)
-        {
-            _isVideoPlaying = true;
-            try { BackdropVideoPlayer.Play(); } catch { }
-        }
-    }
-
-    private void StopBackdropVideo()
-    {
-        if (_isVideoPlaying || BackdropVideoPlayer.Source != null)
-        {
-            _isVideoPlaying = false;
-            try
-            {
-                BackdropVideoPlayer.Stop();
-                BackdropVideoPlayer.Close();
-                BackdropVideoPlayer.Source = null;
-            }
-            catch { }
-        }
-        BackdropVideoPlayer.Visibility = Visibility.Collapsed;
-    }
-
     private void RebuildVisualizerBars(string style)
     {
         _builtVisualizerStyle = style;
         _compactEqBars.Clear();
         _expandedEqBars.Clear();
+        _compactEqScales.Clear();
+        _expandedEqScales.Clear();
         CompactEqPanel.Children.Clear();
         ExpandedEqPanel.Children.Clear();
 
@@ -515,26 +461,36 @@ public partial class MainWindow : Window
 
         for (int i = 0; i < count; i++)
         {
+            var cScale = new ScaleTransform(1.0, 0.22);
             var cBar = new Border
             {
                 Width = compactW,
-                Height = 3,
+                Height = 14.0,
                 CornerRadius = new CornerRadius(compactW / 2.0),
                 Margin = new Thickness(marginX, 0, marginX, 0),
-                VerticalAlignment = VerticalAlignment.Center
+                VerticalAlignment = VerticalAlignment.Center,
+                RenderTransformOrigin = new System.Windows.Point(0.5, 0.5),
+                RenderTransform = cScale,
+                Background = _reusableBarBrushes[i]
             };
             _compactEqBars.Add(cBar);
+            _compactEqScales.Add(cScale);
             CompactEqPanel.Children.Add(cBar);
 
+            var eScale = new ScaleTransform(1.0, 0.18);
             var eBar = new Border
             {
                 Width = expandedW,
-                Height = 3,
+                Height = 18.0,
                 CornerRadius = new CornerRadius(expandedW / 2.0),
                 Margin = new Thickness(marginX + 0.15, 0, marginX + 0.15, 0),
-                VerticalAlignment = VerticalAlignment.Center
+                VerticalAlignment = VerticalAlignment.Center,
+                RenderTransformOrigin = new System.Windows.Point(0.5, 0.5),
+                RenderTransform = eScale,
+                Background = _reusableBarBrushes[i]
             };
             _expandedEqBars.Add(eBar);
+            _expandedEqScales.Add(eScale);
             ExpandedEqPanel.Children.Add(eBar);
         }
 
@@ -571,13 +527,7 @@ public partial class MainWindow : Window
     {
         _isManuallyHidden = hidden;
         Visibility = hidden ? Visibility.Hidden : Visibility.Visible;
-        if (hidden)
-        {
-            StopBackdropVideo();
-            _youtubeBackdrop.StopAndHide(unloadVideo: false);
-            SetYouTubeVideoVisible(false);
-        }
-        else
+        if (!hidden)
         {
             NativeWindowHelper.EnforceTopmost(this);
             RefreshBackdropSourceAndOpacity();
@@ -610,8 +560,9 @@ public partial class MainWindow : Window
             _lastLyricsTrackKey = "";
             _currentLyrics = null;
             LiveLyricBar.Visibility = Visibility.Collapsed;
-            _youtubeBackdrop.StopAndHide(unloadVideo: true);
-            SetYouTubeVideoVisible(false);
+            _youtubeThumb.ClearActive();
+            _youtubeHdBackdrop = null;
+            _youtubeHdTrackKey = "";
             return;
         }
 
@@ -629,13 +580,19 @@ public partial class MainWindow : Window
         string artist = _latestSmtc.Artist;
         string sourceApp = _latestSmtc.SourceApp;
         TimeSpan duration = _latestSmtc.Duration;
-        TimeSpan livePos = _latestSmtc.GetLivePosition();
-        bool isPlaying = _latestSmtc.IsPlaying;
 
-        // 1. Pure YouTube video backdrop resolution (exact duration match)
+        // 1. Lightweight static 16:9 HD YouTube still thumbnail (0 WebView2, 0 video decode!)
         if (_settings.LiveVideoBackdrop && Visibility == Visibility.Visible)
         {
-            _youtubeBackdrop.RequestTrack(title, artist, sourceApp, duration, livePos, isPlaying);
+            int thumbBucket = (int)Math.Round(duration.TotalSeconds / 3.0) * 3;
+            string expectedKey = $"{title.Trim()}|{artist.Trim()}|{thumbBucket}";
+            if (expectedKey != _youtubeHdTrackKey)
+            {
+                _youtubeHdBackdrop = null;
+                _youtubeHdTrackKey = expectedKey;
+                RefreshBackdropSourceAndOpacity();
+            }
+            _youtubeThumb.RequestTrack(title, artist, sourceApp, duration);
         }
 
         // 2. Duration-strict synced lyrics lookup
@@ -840,17 +797,19 @@ public partial class MainWindow : Window
     {
         if (_isHighFreqTimer == highFreq) return;
         _isHighFreqTimer = highFreq;
-        _animTimer.Interval = TimeSpan.FromMilliseconds(highFreq ? 25 : 220);
+        _animTimer.Interval = TimeSpan.FromMilliseconds(highFreq ? 33 : 260);
     }
 
     private void OnAnimationTick(object? sender, EventArgs e)
     {
         if (_isDragging) return;
+        _animTickCounter++;
 
         UpdateRoundedClip();
 
-        // Detect hardware keyboard Volume / Mute keys rapidly
-        CheckHardwareVolumeChange();
+        // Detect hardware keyboard Volume / Mute keys (~130ms polling saves ~75% COM overhead)
+        if (_animTickCounter % 4 == 0)
+            CheckHardwareVolumeChange();
 
         float rawPeak = _audioService.GetMasterPeak();
         bool isPlayingAudio = (!_cachedMasterMuted && rawPeak > 0.002f)
@@ -895,35 +854,42 @@ public partial class MainWindow : Window
             _fallbackAudioApp = null;
         }
 
-        // Real multi-band FFT spectrum
-        double[] bands = _spectrumService.SampleSpectrum(
-            Math.Max(0.05f, _cachedMasterVol),
-            _cachedMasterMuted,
-            _settings.VisualizerStyle,
-            _settings.VisualizerSensitivity);
+        // Only compute FFT spectrum when audio is active or visualizer bars are visible & decaying
+        bool eqVisible = (_currentState == IslandVisualState.CompactAudio && !_isNotifHudVisible && !_isSystemHudVisible && !_isVolumeHudVisible)
+                         || (_currentState == IslandVisualState.Expanded && _activeTab == 0 && HasActiveAudioOrMedia());
 
-        double avg = 0;
-        for (int i = 0; i < bands.Length; i++) avg += bands[i];
-        avg /= Math.Max(1, bands.Length);
-        _smoothedPeak = _smoothedPeak * 0.65 + avg * 0.35;
-
-        if (_settings.VisualizerColorMode == "Rainbow" && isPlayingAudio)
+        if (isPlayingAudio || eqVisible || _smoothedPeak > 0.005)
         {
-            _rainbowPhase = (_rainbowPhase + 2.4) % 360.0;
-            UpdateBarColors();
+            double[] bands = _spectrumService.SampleSpectrum(
+                Math.Max(0.05f, _cachedMasterVol),
+                _cachedMasterMuted,
+                _settings.VisualizerStyle,
+                _settings.VisualizerSensitivity);
+
+            double avg = 0;
+            for (int i = 0; i < bands.Length; i++) avg += bands[i];
+            avg /= Math.Max(1, bands.Length);
+            _smoothedPeak = _smoothedPeak * 0.65 + avg * 0.35;
+
+            if (_settings.VisualizerColorMode == "Rainbow" && isPlayingAudio && _animTickCounter % 3 == 0)
+            {
+                _rainbowPhase = (_rainbowPhase + 6.5) % 360.0;
+                UpdateBarColors();
+            }
+
+            if (_currentState == IslandVisualState.CompactAudio)
+                UpdateEqualizerBars(_compactEqScales, 0.21, bands);
+            else if (_currentState == IslandVisualState.Expanded && _activeTab == 0)
+                UpdateEqualizerBars(_expandedEqScales, 0.17, bands);
         }
 
-        if (_currentState == IslandVisualState.CompactAudio || (_currentState == IslandVisualState.Expanded && _activeTab == 0))
-        {
-            UpdateEqualizerBars(_compactEqBars, 14.0, bands);
-            UpdateEqualizerBars(_expandedEqBars, 18.0, bands);
-        }
+        if (_animTickCounter % 2 == 0 || _isSystemHudVisible || _isNotifHudVisible)
+            UpdateReactiveBorder(isPlayingAudio);
 
-        UpdateReactiveBorder(isPlayingAudio);
-        UpdateAlbumArtAndBackdropMotion(isPlayingAudio);
-        SyncYouTubeBackdrop(isPlayingAudio);
+        if (eqVisible)
+            UpdateAlbumArtMotion(isPlayingAudio);
 
-        if (_currentState == IslandVisualState.Expanded && _activeTab == 0 && HasActiveAudioOrMedia())
+        if (_animTickCounter % 4 == 0 && _currentState == IslandVisualState.Expanded && _activeTab == 0 && HasActiveAudioOrMedia())
         {
             UpdateProgressBar();
             if (_settings.ShowLiveLyrics && _currentLyrics != null)
@@ -931,53 +897,15 @@ public partial class MainWindow : Window
         }
     }
 
-    private void InitBokehParticles()
-    {
-        _particles.Clear();
-        ParticleCanvas.Children.Clear();
-        var rng = new Random(42);
-        for (int i = 0; i < 12; i++)
-        {
-            double sz = rng.NextDouble() * 4.5 + 2.5;
-            double baseOp = rng.NextDouble() * 0.32 + 0.14;
-            var el = new System.Windows.Shapes.Ellipse
-            {
-                Width = sz,
-                Height = sz,
-                Fill = System.Windows.Media.Brushes.White,
-                Opacity = baseOp
-            };
-            double x = rng.NextDouble() * 440;
-            double y = rng.NextDouble() * 210;
-            Canvas.SetLeft(el, x);
-            Canvas.SetTop(el, y);
-            ParticleCanvas.Children.Add(el);
-
-            _particles.Add(new BokehParticle
-            {
-                Shape = el,
-                X = x,
-                Y = y,
-                Vx = (rng.NextDouble() - 0.5) * 0.55,
-                Vy = -(rng.NextDouble() * 0.55 + 0.22),
-                Phase = rng.NextDouble() * Math.PI * 2,
-                BaseOpacity = baseOp
-            });
-        }
-    }
-
     /// <summary>
-    /// Animates swaying & bass-bouncing album art thumbnails, kinetic backdrop drift,
-    /// and dreamy MV-style floating bokeh particles synced to real FFT energy.
+    /// Smoothly sways &amp; bass-bounces the 56x56 and 22x22 album art covers while keeping
+    /// the background still image 100% crisp &amp; GPU-cached with zero per-frame re-rasterization.
     /// </summary>
-    private void UpdateAlbumArtAndBackdropMotion(bool isPlayingAudio)
+    private void UpdateAlbumArtMotion(bool isPlayingAudio)
     {
         double punch = isPlayingAudio ? _spectrumService.SubBassPunch : 0.0;
         double energy = isPlayingAudio ? Math.Clamp(_smoothedPeak, 0.0, 1.0) : 0.0;
 
-        // 1. Swaying + Bass-Bouncing Album Art (Expanded 56x56 & Compact 22x22)
-        // Keep swaying smoothly whenever media is actively playing (even if speaker is muted or during quiet intros),
-        // and boost bounce/tilt dynamically when real FFT sub-bass energy hits!
         bool isMediaPlaying = (_latestSmtc.HasSession && _latestSmtc.IsPlaying) || isPlayingAudio;
         if (_settings.AnimateAlbumArt && isMediaPlaying && HasActiveAudioOrMedia())
         {
@@ -997,165 +925,45 @@ public partial class MainWindow : Window
         }
         else
         {
-            // Gently settle back upright when paused/idle
             _artAngleCurrent *= 0.82;
             _artScaleCurrent = _artScaleCurrent * 0.82 + 0.18;
             _artBobCurrent *= 0.82;
         }
 
-        ExpandedArtRotate.Angle = _artAngleCurrent;
-        ExpandedArtScale.ScaleX = _artScaleCurrent;
-        ExpandedArtScale.ScaleY = _artScaleCurrent;
-        ExpandedArtTranslate.Y = _artBobCurrent;
-
-        CompactArtRotate.Angle = _artAngleCurrent * 0.85;
-        CompactArtScale.ScaleX = 1.0 + (_artScaleCurrent - 1.0) * 0.85;
-        CompactArtScale.ScaleY = 1.0 + (_artScaleCurrent - 1.0) * 0.85;
-        CompactArtTranslate.Y = _artBobCurrent * 0.45;
-
-        // 2. Kinetic Ken Burns drift + subtle Bass zoom on static artwork backdrop (when YouTube video isn't showing)
-        bool showStaticArtMotion = _settings.LiveVideoBackdrop
-                                   && isMediaPlaying
-                                   && BackdropArtImage.Visibility == Visibility.Visible
-                                   && !_isYouTubeVideoVisible;
-        if (showStaticArtMotion)
+        if (_currentState == IslandVisualState.Expanded)
         {
-            double bgScale = 1.12 + 0.045 * Math.Sin(_motionPhase * 0.35) + punch * 0.055;
-            BackdropArtScale.ScaleX = bgScale;
-            BackdropArtScale.ScaleY = bgScale;
-            BackdropArtTranslate.X = Math.Sin(_motionPhase * 0.28) * 14.0;
-            BackdropArtTranslate.Y = Math.Cos(_motionPhase * 0.22) * 8.0;
+            ExpandedArtRotate.Angle = _artAngleCurrent;
+            ExpandedArtScale.ScaleX = _artScaleCurrent;
+            ExpandedArtScale.ScaleY = _artScaleCurrent;
+            ExpandedArtTranslate.Y = _artBobCurrent;
         }
-        else
+        else if (_currentState == IslandVisualState.CompactAudio)
         {
-            BackdropArtScale.ScaleX = 1.06;
-            BackdropArtScale.ScaleY = 1.06;
-            BackdropArtTranslate.X = 0;
-            BackdropArtTranslate.Y = 0;
-        }
-
-        // 3. Floating glowing MV bokeh particles
-        bool showParticles = _settings.LiveVideoBackdrop && isMediaPlaying && HasActiveAudioOrMedia()
-                             && _currentState == IslandVisualState.Expanded && _activeTab == 0;
-        double targetPartOp = showParticles ? 0.90 : 0.0;
-        ParticleCanvas.Opacity = ParticleCanvas.Opacity * 0.85 + targetPartOp * 0.15;
-
-        if (ParticleCanvas.Opacity > 0.03)
-        {
-            double w = Math.Max(200, IslandContentGrid.ActualWidth);
-            double h = Math.Max(100, IslandContentGrid.ActualHeight);
-            double speedBoost = 1.0 + punch * 2.2;
-            foreach (var pt in _particles)
-            {
-                pt.X += (pt.Vx + Math.Sin(_motionPhase * 0.6 + pt.Phase) * 0.25) * speedBoost;
-                pt.Y += pt.Vy * speedBoost;
-                if (pt.Y < -8) { pt.Y = h + 6; pt.X = (pt.X + 73) % w; }
-                if (pt.X < -8) pt.X = w + 6;
-                if (pt.X > w + 8) pt.X = -6;
-
-                Canvas.SetLeft(pt.Shape, pt.X);
-                Canvas.SetTop(pt.Shape, pt.Y);
-                pt.Shape.Opacity = Math.Clamp(pt.BaseOpacity * (0.65 + 0.45 * Math.Sin(_motionPhase + pt.Phase) + punch * 0.5), 0.05, 0.85);
-            }
+            CompactArtRotate.Angle = _artAngleCurrent * 0.85;
+            CompactArtScale.ScaleX = 1.0 + (_artScaleCurrent - 1.0) * 0.85;
+            CompactArtScale.ScaleY = 1.0 + (_artScaleCurrent - 1.0) * 0.85;
+            CompactArtTranslate.Y = _artBobCurrent * 0.45;
         }
     }
 
-    private void OnYouTubeBackdropFrameReady(BitmapImage frame)
+    private void OnYouTubeThumbnailReady(string trackKey, BitmapSource hdImage)
     {
         _ = Dispatcher.BeginInvoke(() =>
         {
-            if (!_settings.LiveVideoBackdrop || !HasActiveAudioOrMedia() || Visibility != Visibility.Visible)
+            if (!_settings.LiveVideoBackdrop || !HasActiveAudioOrMedia() || trackKey != _youtubeHdTrackKey)
                 return;
 
-            LiveVideoBackdropImage.Source = frame;
-            if (!_isYouTubeVideoVisible)
-                SetYouTubeVideoVisible(true);
-        }, DispatcherPriority.Render);
-    }
-
-    private void OnYouTubeVideoReadyChanged(bool ready)
-    {
-        _ = Dispatcher.BeginInvoke(() => SetYouTubeVideoVisible(ready));
-    }
-
-    private void SetYouTubeVideoVisible(bool show)
-    {
-        bool effective = show
-                         && _settings.LiveVideoBackdrop
-                         && HasActiveAudioOrMedia()
-                         && Visibility == Visibility.Visible
-                         && LiveVideoBackdropImage.Source != null;
-
-        if (effective == _isYouTubeVideoVisible) return;
-        _isYouTubeVideoVisible = effective;
-
-        if (effective)
-        {
-            LiveVideoBackdropImage.Visibility = Visibility.Visible;
-            LiveVideoBackdropImage.BeginAnimation(OpacityProperty, new DoubleAnimation(1.0, TimeSpan.FromMilliseconds(380)));
-            AmbientGlowLayer.BeginAnimation(OpacityProperty, new DoubleAnimation(0.16, TimeSpan.FromMilliseconds(320)));
-        }
-        else
-        {
-            var fadeOut = new DoubleAnimation(0.0, TimeSpan.FromMilliseconds(220));
-            fadeOut.Completed += (_, _) =>
-            {
-                if (!_isYouTubeVideoVisible)
-                    LiveVideoBackdropImage.Visibility = Visibility.Collapsed;
-            };
-            LiveVideoBackdropImage.BeginAnimation(OpacityProperty, fadeOut);
-            double restoreGlow = _currentState == IslandVisualState.Expanded ? 0.82 : 0.14;
-            AmbientGlowLayer.BeginAnimation(OpacityProperty, new DoubleAnimation(restoreGlow, TimeSpan.FromMilliseconds(260)));
-        }
-
-        UpdateBackdropScrimColors();
-        RefreshBackdropSourceAndOpacity();
-        if (_latestSmtc.HasSession)
-            ExpandedAppBadge.Text = _isYouTubeVideoVisible ? $"YouTube HD · {_latestSmtc.SourceApp}" : _latestSmtc.SourceApp;
+            _youtubeHdBackdrop = hdImage;
+            RefreshBackdropSourceAndOpacity();
+        });
     }
 
     private void UpdateBackdropScrimColors()
     {
         double dark = Math.Clamp(_settings.BackdropDarkness, 0.16, 0.94);
-        if (_isYouTubeVideoVisible)
-        {
-            // Lighter center vignette so crisp HD YouTube video shines vividly while top/bottom text stays legible
-            ScrimStopTop.Color = Color.FromArgb((byte)Math.Clamp(dark * 0.56 * 255, 0, 255), 7, 8, 12);
-            ScrimStopMid.Color = Color.FromArgb((byte)Math.Clamp(dark * 0.52 * 255, 0, 255), 6, 7, 10);
-            ScrimStopBot.Color = Color.FromArgb((byte)Math.Clamp(dark * 0.86 * 255, 0, 255), 5, 6, 9);
-        }
-        else
-        {
-            ScrimStopTop.Color = Color.FromArgb((byte)Math.Clamp(dark * 0.70 * 255, 0, 255), 9, 10, 14);
-            ScrimStopMid.Color = Color.FromArgb((byte)Math.Clamp(dark * 0.96 * 255, 0, 255), 8, 9, 13);
-            ScrimStopBot.Color = Color.FromArgb((byte)Math.Clamp(dark * 1.15 * 255, 0, 255), 7, 8, 11);
-        }
-    }
-
-    private void SyncYouTubeBackdrop(bool isPlayingAudio)
-    {
-        if ((DateTime.UtcNow - _lastYouTubeSyncUtc).TotalMilliseconds < 320) return;
-        _lastYouTubeSyncUtc = DateTime.UtcNow;
-
-        bool streamFrames = Visibility == Visibility.Visible && _currentState == IslandVisualState.Expanded;
-        bool wantVideo = _settings.LiveVideoBackdrop
-                         && Visibility == Visibility.Visible
-                         && _latestSmtc.HasSession
-                         && _latestSmtc.IsPlaying
-                         && (isPlayingAudio || _latestSmtc.IsPlaying);
-
-        if (!wantVideo)
-        {
-            _youtubeBackdrop.UpdateSync(false, TimeSpan.Zero, 1.0, streamFrames: false);
-            if (_isYouTubeVideoVisible) SetYouTubeVideoVisible(false);
-            return;
-        }
-
-        _youtubeBackdrop.UpdateSync(
-            isPlaying: true,
-            livePosition: _latestSmtc.GetLivePosition(),
-            playbackRate: _latestSmtc.PlaybackRate,
-            streamFrames: streamFrames);
+        ScrimStopTop.Color = Color.FromArgb((byte)Math.Clamp(dark * 0.62 * 255, 0, 255), 8, 9, 13);
+        ScrimStopMid.Color = Color.FromArgb((byte)Math.Clamp(dark * 0.78 * 255, 0, 255), 7, 8, 12);
+        ScrimStopBot.Color = Color.FromArgb((byte)Math.Clamp(dark * 1.05 * 255, 0, 255), 6, 7, 10);
     }
 
     private void CheckHardwareVolumeChange()
@@ -1266,13 +1074,15 @@ public partial class MainWindow : Window
         IslandClipGeometry.RadiusY = ir;
     }
 
-    private static void UpdateEqualizerBars(List<Border> bars, double maxHeight, double[] bands)
+    private static void UpdateEqualizerBars(List<ScaleTransform> scales, double minScale, double[] bands)
     {
-        int n = Math.Min(bars.Count, bands.Length);
+        int n = Math.Min(scales.Count, bands.Length);
         for (int i = 0; i < n; i++)
         {
             double level = Math.Clamp(bands[i], 0.0, 1.0);
-            bars[i].Height = Math.Clamp(3.0 + (maxHeight - 3.0) * level, 3.0, maxHeight);
+            double target = Math.Clamp(minScale + (1.0 - minScale) * level, minScale, 1.0);
+            if (Math.Abs(scales[i].ScaleY - target) > 0.015)
+                scales[i].ScaleY = target;
         }
     }
 
@@ -1304,25 +1114,21 @@ public partial class MainWindow : Window
         Color accent = GetEffectiveAccentColor();
         GlowColorStop.Color = Color.FromArgb(68, accent.R, accent.G, accent.B);
 
+        int n = Math.Min(_reusableBarBrushes.Length, Math.Max(1, _compactEqBars.Count));
         if (_settings.VisualizerColorMode == "Rainbow")
         {
-            int n = Math.Max(1, _compactEqBars.Count);
             double shift = (_rainbowPhase / 360.0) * 0.22;
-            for (int i = 0; i < _compactEqBars.Count; i++)
+            for (int i = 0; i < n; i++)
             {
                 double baseT = n > 1 ? (double)i / (n - 1) : 0.0;
-                // Gentle Apple Intelligence Aurora shimmer across bars (Cyan -> Blue -> Purple -> Pink -> Amber)
                 double t = Math.Clamp(baseT * 0.88 + Math.Sin(shift * Math.PI * 2.0) * 0.12 + 0.06, 0.0, 1.0);
-                var b = CreateFrozenBrush(SampleAuroraColor(t));
-                _compactEqBars[i].Background = b;
-                if (i < _expandedEqBars.Count) _expandedEqBars[i].Background = b;
+                _reusableBarBrushes[i].Color = SampleAuroraColor(t);
             }
             return;
         }
 
-        var solid = CreateFrozenBrush(accent);
-        foreach (var bar in _compactEqBars) bar.Background = solid;
-        foreach (var bar in _expandedEqBars) bar.Background = solid;
+        for (int i = 0; i < n; i++)
+            _reusableBarBrushes[i].Color = accent;
     }
 
     private void UpdateMediaContent()
@@ -1339,7 +1145,7 @@ public partial class MainWindow : Window
             CompactTitleText.Text = hasDistinctArtist ? $"{title} · {_latestSmtc.Artist}" : title;
             ExpandedTitleText.Text = title;
             ExpandedArtistText.Text = artist;
-            ExpandedAppBadge.Text = _isYouTubeVideoVisible ? $"YouTube HD · {_latestSmtc.SourceApp}" : _latestSmtc.SourceApp;
+            ExpandedAppBadge.Text = _latestSmtc.SourceApp;
             string appLow = (_latestSmtc.SourceApp ?? "").ToLowerInvariant();
             Color dotCol = appLow.Contains("spotify") ? Color.FromRgb(48, 209, 88)
                          : (appLow.Contains("chrome") || appLow.Contains("edge") || appLow.Contains("firefox") || appLow.Contains("brave"))
@@ -1429,49 +1235,41 @@ public partial class MainWindow : Window
 
     private void RefreshBackdropSourceAndOpacity()
     {
-        bool hasMediaArt = HasActiveAudioOrMedia() && _latestSmtc.HasSession && _latestSmtc.Thumbnail != null;
-        bool useIdleVideo = !hasMediaArt && _settings.ShowIdleWallpaper && _idleWallpaperIsVideo && Visibility == Visibility.Visible;
-        bool useIdleImage = !hasMediaArt && _settings.ShowIdleWallpaper && !_idleWallpaperIsVideo && _idleWallpaperImage != null;
+        bool mediaActive = HasActiveAudioOrMedia() && _latestSmtc.HasSession;
+        ImageSource? mediaBackdrop = mediaActive
+            ? ((_settings.LiveVideoBackdrop && _youtubeHdBackdrop != null) ? _youtubeHdBackdrop : _latestSmtc.Thumbnail)
+            : null;
+        bool useIdleImage = mediaBackdrop == null && _settings.ShowIdleWallpaper && _idleWallpaperImage != null;
 
-        if (hasMediaArt)
+        if (mediaBackdrop != null)
         {
-            StopBackdropVideo();
             BackdropArtImage.Visibility = Visibility.Visible;
-            if (!ReferenceEquals(BackdropArtImage.Source, _latestSmtc.Thumbnail))
-                BackdropArtImage.Source = _latestSmtc.Thumbnail;
-        }
-        else if (useIdleVideo)
-        {
-            BackdropArtImage.Visibility = Visibility.Collapsed;
-            BackdropArtImage.Source = null;
-            PlayBackdropVideo();
+            if (!ReferenceEquals(BackdropArtImage.Source, mediaBackdrop))
+                BackdropArtImage.Source = mediaBackdrop;
         }
         else if (useIdleImage)
         {
-            StopBackdropVideo();
             BackdropArtImage.Visibility = Visibility.Visible;
             if (!ReferenceEquals(BackdropArtImage.Source, _idleWallpaperImage))
                 BackdropArtImage.Source = _idleWallpaperImage;
         }
         else
         {
-            StopBackdropVideo();
             BackdropArtImage.Visibility = Visibility.Collapsed;
             BackdropArtImage.Source = null;
         }
 
-        bool hasLiveVideo = _settings.LiveVideoBackdrop && _isYouTubeVideoVisible && LiveVideoBackdropImage.Source != null;
-        bool hasBackdrop = hasLiveVideo || hasMediaArt || useIdleVideo || useIdleImage;
+        bool hasBackdrop = mediaBackdrop != null || useIdleImage;
         double maxOp = Math.Clamp(_settings.BackdropOpacity, 0.0, 1.0);
         double targetOp = !hasBackdrop ? 0.0 : _currentState switch
         {
             IslandVisualState.Expanded => maxOp,
-            IslandVisualState.CompactAudio => maxOp * 0.64,
-            IslandVisualState.IdlePill => (useIdleVideo || useIdleImage) ? maxOp * 0.65 : 0.0,
+            IslandVisualState.CompactAudio => maxOp * 0.62,
+            IslandVisualState.IdlePill => useIdleImage ? maxOp * 0.62 : 0.0,
             _ => 0.0
         };
 
-        ArtworkBackdropLayer.BeginAnimation(OpacityProperty, new DoubleAnimation(targetOp, TimeSpan.FromMilliseconds(260)));
+        ArtworkBackdropLayer.BeginAnimation(OpacityProperty, new DoubleAnimation(targetOp, TimeSpan.FromMilliseconds(240)));
     }
 
     private void UpdateProgressBar()
@@ -1555,7 +1353,7 @@ public partial class MainWindow : Window
             default:
                 targetW = 464 * s;
                 targetH = 234 * s;
-                targetGlow = _isYouTubeVideoVisible ? 0.16 : 0.72;
+                targetGlow = 0.42;
                 break;
         }
 
@@ -1688,7 +1486,6 @@ public partial class MainWindow : Window
                 if (Visibility == Visibility.Visible)
                 {
                     Visibility = Visibility.Hidden;
-                    StopBackdropVideo();
                 }
             }
             else
@@ -2333,9 +2130,7 @@ public partial class MainWindow : Window
             dayName = char.ToUpper(dayName[0], viCulture) + dayName[1..];
         ExpandedDateText.Text = $"{dayName}, {now:dd/MM/yyyy}";
 
-        ExpandedIdleSubtitle.Text = (_idleWallpaperIsVideo && _settings.ShowIdleWallpaper)
-            ? "Nền Video MP4 · Sẵn sàng phát nhạc"
-            : "Sẵn sàng phát nhạc";
+        ExpandedIdleSubtitle.Text = "Sẵn sàng phát nhạc";
 
         try
         {
@@ -2843,7 +2638,6 @@ public partial class MainWindow : Window
     private void IslandShell_MouseEnter(object sender, System.Windows.Input.MouseEventArgs e)
     {
         _isHovered = true;
-        _lastYouTubeSyncUtc = DateTime.MinValue;
         SetTimerHighFreq(true);
         _collapseDelayTimer.Stop();
         _noteIdleCollapseTimer.Stop();
@@ -3158,13 +2952,11 @@ public partial class MainWindow : Window
         _noteIdleCollapseTimer.Stop();
         _trackLookupTimer.Stop();
         _slowTimer.Stop();
-        StopBackdropVideo();
-        _youtubeBackdrop.FrameReady -= OnYouTubeBackdropFrameReady;
-        _youtubeBackdrop.VideoReadyStateChanged -= OnYouTubeVideoReadyChanged;
+        _youtubeThumb.ThumbnailReady -= OnYouTubeThumbnailReady;
         _notificationService.NotificationReceived -= OnAppNotificationReceived;
         _notificationService.Dispose();
         _clipboardService.Dispose();
-        _youtubeBackdrop.Dispose();
+        _youtubeThumb.Dispose();
         _mediaService.Dispose();
         _spectrumService.Dispose();
         _audioService.Dispose();

@@ -236,16 +236,16 @@
 
                             <StackPanel Margin="0,3">
                                 <Grid Margin="0,0,0,4">
-                                    <TextBlock Style="{StaticResource SettingLabel}" Text="Độ mờ nền ảnh tĩnh (Blur)"/>
-                                    <TextBlock x:Name="BlurValText" Style="{StaticResource ValueText}" Text="16 px"/>
+                                    <TextBlock Style="{StaticResource SettingLabel}" Text="Độ mờ ảnh nền (Blur)"/>
+                                    <TextBlock x:Name="BlurValText" Style="{StaticResource ValueText}" Text="4 px"/>
                                 </Grid>
-                                <Slider x:Name="BlurSlider" Style="{StaticResource AppleSlider}" Minimum="0" Maximum="32" Value="16" ValueChanged="AnySlider_ValueChanged"/>
+                                <Slider x:Name="BlurSlider" Style="{StaticResource AppleSlider}" Minimum="0" Maximum="28" Value="4" ValueChanged="AnySlider_ValueChanged"/>
                             </StackPanel>
                             <Border Style="{StaticResource HairlineDivider}"/>
 
                             <StackPanel Margin="0,3">
                                 <Grid Margin="0,0,0,4">
-                                    <TextBlock Style="{StaticResource SettingLabel}" Text="Độ rõ ảnh &amp; video nền"/>
+                                    <TextBlock Style="{StaticResource SettingLabel}" Text="Độ rõ ảnh nền"/>
                                     <TextBlock x:Name="OpacityValText" Style="{StaticResource ValueText}" Text="88%"/>
                                 </Grid>
                                 <Slider x:Name="OpacitySlider" Style="{StaticResource AppleSlider}" Minimum="0" Maximum="100" Value="88" ValueChanged="AnySlider_ValueChanged"/>
@@ -349,8 +349,8 @@
                             <CheckBox x:Name="LiveVideoCheck" Style="{StaticResource AppleToggleSwitch}" Margin="0,5"
                                       Checked="AnyCheck_Changed" Unchecked="AnyCheck_Changed">
                                 <StackPanel>
-                                    <TextBlock Style="{StaticResource SettingLabel}" Text="Nền video YouTube HD trực tiếp"/>
-                                    <TextBlock Style="{StaticResource SettingSub}" Text="720×405 sắc nét, sạch 100% không dính khung web"/>
+                                    <TextBlock Style="{StaticResource SettingLabel}" Text="Ảnh tĩnh HD 16:9 lấy từ video YouTube"/>
+                                    <TextBlock Style="{StaticResource SettingSub}" Text="Sắc nét, siêu nhẹ (&lt;1 MB RAM), không chạy video ngầm gây lag"/>
                                 </StackPanel>
                             </CheckBox>
                             <Border Style="{StaticResource HairlineDivider}"/>
@@ -397,8 +397,8 @@
                             <CheckBox x:Name="ShowIdleWpCheck" Style="{StaticResource AppleToggleSwitch}" Margin="0,6"
                                       Checked="AnyCheck_Changed" Unchecked="AnyCheck_Changed">
                                 <StackPanel>
-                                    <TextBlock Style="{StaticResource SettingLabel}" Text="Video nền động MP4 / ảnh lúc không nghe nhạc"/>
-                                    <TextBlock Style="{StaticResource SettingSub}" Text="Tự giải phóng bộ giải mã video khi phát nhạc"/>
+                                    <TextBlock Style="{StaticResource SettingLabel}" Text="Ảnh nền tĩnh lúc không nghe nhạc"/>
+                                    <TextBlock Style="{StaticResource SettingSub}" Text="Siêu nhẹ (PNG/JPG), 0% CPU, không giải mã video"/>
                                 </StackPanel>
                             </CheckBox>
                             <Border Style="{StaticResource HairlineDivider}"/>
@@ -423,8 +423,7 @@
                             <TextBlock x:Name="IdleWpPathText" Text="Nền Idle: (Chưa chọn)" Foreground="#88FFFFFF"
                                        FontSize="10.5" TextTrimming="CharacterEllipsis" Margin="0,4,0,8"/>
                             <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
-                                <Button Style="{StaticResource ActionPillBtn}" Content="Chọn ảnh / MP4..." Click="PickWallpaperBtn_Click" Margin="0,0,6,0"/>
-                                <Button Style="{StaticResource ActionPillBtn}" Content="Video Furina" Click="UseFurinaVideoBtn_Click" Margin="0,0,6,0"/>
+                                <Button Style="{StaticResource ActionPillBtn}" Content="Chọn ảnh nền..." Click="PickWallpaperBtn_Click" Margin="0,0,6,0"/>
                                 <Button Style="{StaticResource ActionPillBtn}" Content="Ảnh Furina" Click="UseFurinaBtn_Click" Margin="0,0,6,0"/>
                                 <Button Style="{StaticResource ActionPillBtn}" Content="Xóa" Click="ClearWallpaperBtn_Click"/>
                             </StackPanel>

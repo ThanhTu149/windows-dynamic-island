@@ -14,13 +14,20 @@ public sealed class AudioSpectrumService : IDisposable
     private const int FftSize = 1024;
     private const int InternalBands = 9;
 
+    private static readonly double[] BandEdges = { 40, 95, 180, 340, 650, 1250, 2400, 4600, 8500, 14000 };
+    private static readonly double[] BandWeights = { 0.75, 0.88, 1.05, 1.25, 1.48, 1.78, 2.15, 2.65, 3.15 };
+
     private readonly object _bufferLock = new();
     private readonly float[] _ringBuffer = new float[FftSize];
     private readonly float[] _hannWindow = new float[FftSize];
     private readonly double[] _fftReal = new double[FftSize];
     private readonly double[] _fftImag = new double[FftSize];
+    private readonly double[] _rawBands = new double[InternalBands];
     private readonly double[] _smoothedBands = new double[InternalBands];
     private readonly double[] _bandSlowAvg = new double[InternalBands];
+    private readonly double[] _out5 = new double[5];
+    private readonly double[] _out7 = new double[7];
+    private readonly double[] _out9 = new double[9];
 
     private int _ringWritePos;
     private int _sampleRate = 48000;
@@ -217,19 +224,15 @@ public sealed class AudioSpectrumService : IDisposable
 
         ComputeFftInPlace(_fftReal, _fftImag);
 
-        // 9 log-spaced musical frequency bands (40 Hz -> 14 kHz)
-        double[] bandEdges = { 40, 95, 180, 340, 650, 1250, 2400, 4600, 8500, 14000 };
-        double[] bandWeights = { 0.75, 0.88, 1.05, 1.25, 1.48, 1.78, 2.15, 2.65, 3.15 };
-
+        // 9 log-spaced musical frequency bands (40 Hz -> 14 kHz) — zero heap allocations per frame
         double binHz = (double)_sampleRate / FftSize;
         int halfN = FftSize / 2;
-        double[] rawBands = new double[InternalBands];
         double frameMax = 0;
 
         for (int b = 0; b < InternalBands; b++)
         {
-            int startBin = Math.Clamp((int)Math.Floor(bandEdges[b] / binHz), 1, halfN - 1);
-            int endBin = Math.Clamp((int)Math.Ceiling(bandEdges[b + 1] / binHz), startBin, halfN - 1);
+            int startBin = Math.Clamp((int)Math.Floor(BandEdges[b] / binHz), 1, halfN - 1);
+            int endBin = Math.Clamp((int)Math.Ceiling(BandEdges[b + 1] / binHz), startBin, halfN - 1);
 
             double sumSq = 0;
             double maxBin = 0;
@@ -243,8 +246,8 @@ public sealed class AudioSpectrumService : IDisposable
             }
 
             double rms = Math.Sqrt(sumSq / Math.Max(1, count));
-            double val = (rms * 0.62 + maxBin * 0.38) * bandWeights[b];
-            rawBands[b] = val;
+            double val = (rms * 0.62 + maxBin * 0.38) * BandWeights[b];
+            _rawBands[b] = val;
             if (val > frameMax) frameMax = val;
         }
 
@@ -258,7 +261,7 @@ public sealed class AudioSpectrumService : IDisposable
 
         for (int b = 0; b < InternalBands; b++)
         {
-            double normalized = Math.Clamp((rawBands[b] / normDenom) * sens, 0.0, 1.35);
+            double normalized = Math.Clamp((_rawBands[b] / normDenom) * sens, 0.0, 1.35);
 
             _bandSlowAvg[b] = _bandSlowAvg[b] * 0.90 + normalized * 0.10;
             double transientBoost = Math.Max(0.0, normalized - _bandSlowAvg[b] * 0.75) * 0.48;
@@ -280,28 +283,28 @@ public sealed class AudioSpectrumService : IDisposable
 
     private double[] ProjectToStyle(string style)
     {
-        return style switch
+        if (style == "Bars5")
         {
-            "Bars5" => new[]
-            {
-                Math.Max(_smoothedBands[0], _smoothedBands[1]),
-                Math.Max(_smoothedBands[2], _smoothedBands[3]),
-                (_smoothedBands[4] + _smoothedBands[5]) * 0.5,
-                Math.Max(_smoothedBands[6], _smoothedBands[7] * 0.9),
-                _smoothedBands[8]
-            },
-            "Wave9" => (double[])_smoothedBands.Clone(),
-            _ => new[] // "Mirror7": Bass punch centered, mids & highs flaring symmetrically
-            {
-                _smoothedBands[8],
-                (_smoothedBands[6] + _smoothedBands[7]) * 0.5,
-                (_smoothedBands[3] + _smoothedBands[4]) * 0.5,
-                Math.Max(_smoothedBands[0], _smoothedBands[1]),
-                (_smoothedBands[2] + _smoothedBands[5]) * 0.5,
-                (_smoothedBands[6] + _smoothedBands[7]) * 0.5,
-                _smoothedBands[8]
-            }
-        };
+            _out5[0] = Math.Max(_smoothedBands[0], _smoothedBands[1]);
+            _out5[1] = Math.Max(_smoothedBands[2], _smoothedBands[3]);
+            _out5[2] = (_smoothedBands[4] + _smoothedBands[5]) * 0.5;
+            _out5[3] = Math.Max(_smoothedBands[6], _smoothedBands[7] * 0.9);
+            _out5[4] = _smoothedBands[8];
+            return _out5;
+        }
+        if (style == "Wave9")
+        {
+            Array.Copy(_smoothedBands, _out9, InternalBands);
+            return _out9;
+        }
+        _out7[0] = _smoothedBands[8];
+        _out7[1] = (_smoothedBands[6] + _smoothedBands[7]) * 0.5;
+        _out7[2] = (_smoothedBands[3] + _smoothedBands[4]) * 0.5;
+        _out7[3] = Math.Max(_smoothedBands[0], _smoothedBands[1]);
+        _out7[4] = (_smoothedBands[2] + _smoothedBands[5]) * 0.5;
+        _out7[5] = (_smoothedBands[6] + _smoothedBands[7]) * 0.5;
+        _out7[6] = _smoothedBands[8];
+        return _out7;
     }
 
     private static void ComputeFftInPlace(double[] real, double[] imag)
