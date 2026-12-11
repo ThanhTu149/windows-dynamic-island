@@ -3,6 +3,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Windows.Media;
 using System.Xml.Linq;
 using Color = System.Windows.Media.Color;
 
@@ -17,7 +18,9 @@ public sealed record AppNotificationItem(
     string Title,
     string Body,
     DateTime ReceivedAtLocal,
-    bool IsSystemNoise);
+    bool IsSystemNoise,
+    string? ToastImagePath = null,
+    ImageSource? AppIcon = null);
 
 /// <summary>
 /// Ultra-lightweight, zero-dependency Windows 10/11 Toast Notification interceptor.
@@ -406,11 +409,22 @@ public sealed class NotificationListenerService : IDisposable
         string body = "";
         string attribution = "";
         string launchAttr = "";
+        string? toastImagePath = null;
 
         try
         {
             var doc = XDocument.Parse(xmlPayload);
             launchAttr = doc.Root?.Attribute("launch")?.Value ?? "";
+
+            // Extract real notification icon/avatar if the app/browser provided one (<image placement="appLogoOverride" src="..."/>)
+            var images = doc.Descendants()
+                .Where(e => e.Name.LocalName.Equals("image", StringComparison.OrdinalIgnoreCase))
+                .ToList();
+            var logoImg = images.FirstOrDefault(e =>
+                string.Equals(e.Attribute("placement")?.Value, "appLogoOverride", StringComparison.OrdinalIgnoreCase))
+                ?? images.FirstOrDefault(e =>
+                !string.Equals(e.Attribute("placement")?.Value, "hero", StringComparison.OrdinalIgnoreCase));
+            toastImagePath = logoImg?.Attribute("src")?.Value;
 
             var texts = doc.Descendants()
                 .Where(e => e.Name.LocalName.Equals("text", StringComparison.OrdinalIgnoreCase))
@@ -460,7 +474,7 @@ public sealed class NotificationListenerService : IDisposable
             body = "";
         }
 
-        return new AppNotificationItem(id, primaryId, appName, badge, accent, title, body, receivedLocal, isNoise);
+        return new AppNotificationItem(id, primaryId, appName, badge, accent, title, body, receivedLocal, isNoise, toastImagePath);
     }
 
     private static (string AppName, string Badge, Color Accent, bool IsNoise) ClassifyApp(
@@ -471,13 +485,10 @@ public sealed class NotificationListenerService : IDisposable
 
         // 1. AI Assistants & Coding Agents (First-class citizens!)
         if (combined.Contains("antigravity"))
-            return ("Antigravity", "✦", Color.FromRgb(56, 189, 248), false);
+            return ("Antigravity", "AG", Color.FromRgb(56, 189, 248), false);
 
-        if (combined.Contains("chatgpt") || combined.Contains("chat.openai"))
+        if (combined.Contains("chatgpt") || combined.Contains("chat.openai") || combined.Contains("openai.codex") || combined.Contains("com.openai.codex"))
             return ("ChatGPT", "AI", Color.FromRgb(16, 163, 127), false);
-
-        if (combined.Contains("codex") || combined.Contains("openai"))
-            return ("Codex", "AI", Color.FromRgb(16, 163, 127), false);
 
         if (combined.Contains("deepseek"))
             return ("DeepSeek", "DS", Color.FromRgb(77, 107, 254), false);
@@ -486,7 +497,7 @@ public sealed class NotificationListenerService : IDisposable
             return ("Claude", "CL", Color.FromRgb(217, 119, 87), false);
 
         if (combined.Contains("gemini"))
-            return ("Gemini", "✦", Color.FromRgb(191, 90, 242), false);
+            return ("Gemini", "GM", Color.FromRgb(191, 90, 242), false);
 
         if (combined.Contains("perplexity"))
             return ("Perplexity", "PX", Color.FromRgb(32, 178, 170), false);

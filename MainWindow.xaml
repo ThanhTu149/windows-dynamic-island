@@ -298,13 +298,26 @@
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
 
-                    <!-- Colored Apple App Squircle Badge (34x34, r=10) -->
+                    <!-- Real App Icon Squircle (34x34, r=10) with fallback badge only if app has no shell icon -->
                     <Border x:Name="NotifBadgeBorder" Grid.Column="0" Width="34" Height="34" CornerRadius="10"
-                            Background="#3838BDF8" BorderBrush="#9638BDF8" BorderThickness="1"
+                            Background="#24FFFFFF" BorderBrush="#38FFFFFF" BorderThickness="0.9"
                             VerticalAlignment="Center">
-                        <TextBlock x:Name="NotifBadgeText" Text="✦" Foreground="#FF7DD3FC"
-                                   FontSize="13.5" FontWeight="Bold"
-                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <Grid>
+                            <Grid.Clip>
+                                <RectangleGeometry Rect="0,0,32.2,32.2" RadiusX="9.1" RadiusY="9.1"/>
+                            </Grid.Clip>
+                            <Grid x:Name="NotifAppIconClip" Width="26" Height="26" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <Grid.Clip>
+                                    <RectangleGeometry Rect="0,0,26,26" RadiusX="6.5" RadiusY="6.5"/>
+                                </Grid.Clip>
+                                <Image x:Name="NotifAppIconImage" Width="26" Height="26" Stretch="Uniform"
+                                       RenderOptions.BitmapScalingMode="HighQuality"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
+                            </Grid>
+                            <TextBlock x:Name="NotifBadgeText" Text="AG" Foreground="#FF7DD3FC"
+                                       FontSize="12" FontWeight="Bold"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Grid>
                     </Border>
 
                     <!-- App Name + Title + Body -->

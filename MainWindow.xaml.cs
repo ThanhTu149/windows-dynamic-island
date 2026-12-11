@@ -2507,17 +2507,41 @@ public partial class MainWindow : Window
     private void ShowNotificationBanner(AppNotificationItem item)
     {
         var accent = item.AccentColor;
-        NotifBadgeBorder.Background = CreateFrozenBrush(Color.FromArgb(56, accent.R, accent.G, accent.B));
-        NotifBadgeBorder.BorderBrush = CreateFrozenBrush(Color.FromArgb(145, accent.R, accent.G, accent.B));
-        NotifBadgeText.Text = item.BadgeText;
-        NotifBadgeText.Foreground = CreateFrozenBrush(Color.FromRgb(
-            (byte)Math.Min(255, accent.R + 65),
-            (byte)Math.Min(255, accent.G + 65),
-            (byte)Math.Min(255, accent.B + 65)));
+        var (realIcon, shellName, needsLightBacking) = item.AppIcon != null
+            ? (item.AppIcon, (string?)null, false)
+            : AppIconResolver.Resolve(item.AppId, item.ToastImagePath);
 
-        NotifAppNameText.Text = item.AppName;
+        if (realIcon != null)
+        {
+            NotifAppIconImage.Source = realIcon;
+            NotifAppIconImage.Visibility = Visibility.Visible;
+            NotifBadgeText.Visibility = Visibility.Collapsed;
+            // Give dark monochrome logos (e.g. ChatGPT black swirl, GitHub) a crisp white Apple squircle backing
+            NotifBadgeBorder.Background = needsLightBacking
+                ? CreateFrozenBrush(Color.FromArgb(242, 255, 255, 255))
+                : CreateFrozenBrush(Color.FromArgb(26, accent.R, accent.G, accent.B));
+            NotifBadgeBorder.BorderBrush = needsLightBacking
+                ? CreateFrozenBrush(Color.FromArgb(140, accent.R, accent.G, accent.B))
+                : CreateFrozenBrush(Color.FromArgb(92, accent.R, accent.G, accent.B));
+        }
+        else
+        {
+            NotifAppIconImage.Source = null;
+            NotifAppIconImage.Visibility = Visibility.Collapsed;
+            NotifBadgeText.Visibility = Visibility.Visible;
+            NotifBadgeText.Text = item.BadgeText;
+            NotifBadgeText.Foreground = CreateFrozenBrush(Color.FromRgb(
+                (byte)Math.Min(255, accent.R + 65),
+                (byte)Math.Min(255, accent.G + 65),
+                (byte)Math.Min(255, accent.B + 65)));
+            NotifBadgeBorder.Background = CreateFrozenBrush(Color.FromArgb(56, accent.R, accent.G, accent.B));
+            NotifBadgeBorder.BorderBrush = CreateFrozenBrush(Color.FromArgb(145, accent.R, accent.G, accent.B));
+        }
+
+        string displayApp = ResolveDisplayAppName(item.AppName, shellName);
+        NotifAppNameText.Text = displayApp;
         NotifAppNameText.Foreground = CreateFrozenBrush(accent);
-        NotifTitleText.Text = string.IsNullOrWhiteSpace(item.Title) ? item.AppName : item.Title;
+        NotifTitleText.Text = string.IsNullOrWhiteSpace(item.Title) ? displayApp : item.Title;
         NotifBodyText.Text = item.Body;
         NotifBodyText.Visibility = string.IsNullOrWhiteSpace(item.Body) ? Visibility.Collapsed : Visibility.Visible;
         NotifTimeText.Text = "Vừa xong";
@@ -2556,16 +2580,30 @@ public partial class MainWindow : Window
             AnimateToCurrentStateSize(isExpanding: false);
     }
 
+    private static string ResolveDisplayAppName(string classifiedName, string? shellDisplayName)
+    {
+        // Keep friendly website/service names (e.g. ChatGPT, DeepSeek, Zalo Web, github.com),
+        // otherwise prefer official Windows Shell display name when clean.
+        if (string.IsNullOrWhiteSpace(shellDisplayName)) return classifiedName;
+        if (classifiedName is "Thông báo" or "App" or "Application") return shellDisplayName.Trim();
+        return classifiedName;
+    }
+
     public void ShowSampleNotification()
     {
+        // Uses REAL installed AUMIDs so AppIconResolver loads each app's authentic Windows Shell icon!
         var samples = new (string AppId, string AppName, string Badge, Color Accent, string Title, string Body)[]
         {
-            ("electron.app.Antigravity", "Antigravity", "✦", Color.FromRgb(56, 189, 248),
-             "Agent finished task", "Đã hoàn thành tích hợp thông báo siêu nhẹ cho Dynamic Island!"),
-            ("OpenAI.ChatGPT", "ChatGPT", "AI", Color.FromRgb(16, 163, 127),
+            ("electron.app.Antigravity", "Antigravity", "AG", Color.FromRgb(56, 189, 248),
+             "Agent finished task", "Đã hoàn thành tích hợp icon thật của từng app cho Dynamic Island!"),
+            ("OpenAI.Codex_2p2nqsd0c76g0!App", "ChatGPT", "AI", Color.FromRgb(16, 163, 127),
              "Đã trả lời xong", "Bản tóm tắt giải thuật điều chế AM và code MATLAB của bạn đã sẵn sàng."),
-            ("chat.deepseek.com", "DeepSeek", "DS", Color.FromRgb(77, 107, 254),
-             "DeepSeek-R1 hoàn tất", "Đã phân tích xong bài toán và tối ưu độ phức tạp xuống O(n log n).")
+            ("com.deepseek.dsh", "DeepSeek", "DS", Color.FromRgb(77, 107, 254),
+             "DeepSeek-R1 hoàn tất", "Đã phân tích xong bài toán và tối ưu độ phức tạp xuống O(n log n)."),
+            ("com.vng.zalo", "Zalo", "ZL", Color.FromRgb(0, 104, 255),
+             "Tin nhắn mới", "Nhớ gửi file báo cáo MATLAB trước 5h chiều nay nha!"),
+            ("com.squirrel.Discord.Discord", "Discord", "DC", Color.FromRgb(88, 101, 242),
+             "Kênh #general", "Có người vừa nhắc tên bạn trong server.")
         };
 
         var pick = samples[_sampleNotifIndex % samples.Length];
@@ -2616,28 +2654,62 @@ public partial class MainWindow : Window
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
-            var badge = new Border
+            var (realIcon, shellName, needsLightBacking) = item.AppIcon != null
+                ? (item.AppIcon, (string?)null, false)
+                : AppIconResolver.Resolve(item.AppId, item.ToastImagePath);
+            string displayApp = ResolveDisplayAppName(item.AppName, shellName);
+
+            UIElement badgeChild;
+            if (realIcon != null)
             {
-                Width = 28,
-                Height = 28,
-                CornerRadius = new CornerRadius(8.5),
-                Background = CreateFrozenBrush(Color.FromArgb(52, accent.R, accent.G, accent.B)),
-                BorderBrush = CreateFrozenBrush(Color.FromArgb(130, accent.R, accent.G, accent.B)),
-                BorderThickness = new Thickness(0.85),
-                VerticalAlignment = VerticalAlignment.Top,
-                Margin = new Thickness(0, 1, 9, 0),
-                Child = new TextBlock
+                var imgHost = new Grid
+                {
+                    Width = 22,
+                    Height = 22,
+                    Clip = new RectangleGeometry(new Rect(0, 0, 22, 22), 5.5, 5.5),
+                    HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                var img = new System.Windows.Controls.Image
+                {
+                    Source = realIcon,
+                    Width = 22,
+                    Height = 22,
+                    Stretch = Stretch.Uniform
+                };
+                RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
+                imgHost.Children.Add(img);
+                badgeChild = imgHost;
+            }
+            else
+            {
+                badgeChild = new TextBlock
                 {
                     Text = item.BadgeText,
                     Foreground = CreateFrozenBrush(Color.FromRgb(
                         (byte)Math.Min(255, accent.R + 65),
                         (byte)Math.Min(255, accent.G + 65),
                         (byte)Math.Min(255, accent.B + 65))),
-                    FontSize = 10.5,
+                    FontSize = 10,
                     FontWeight = FontWeights.Bold,
                     HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
                     VerticalAlignment = VerticalAlignment.Center
-                }
+                };
+            }
+
+            var badge = new Border
+            {
+                Width = 28,
+                Height = 28,
+                CornerRadius = new CornerRadius(8.5),
+                Background = realIcon != null && needsLightBacking
+                    ? CreateFrozenBrush(Color.FromArgb(242, 255, 255, 255))
+                    : CreateFrozenBrush(Color.FromArgb(realIcon != null ? (byte)24 : (byte)52, accent.R, accent.G, accent.B)),
+                BorderBrush = CreateFrozenBrush(Color.FromArgb(realIcon != null ? (byte)95 : (byte)130, accent.R, accent.G, accent.B)),
+                BorderThickness = new Thickness(0.85),
+                VerticalAlignment = VerticalAlignment.Top,
+                Margin = new Thickness(0, 1, 9, 0),
+                Child = badgeChild
             };
             Grid.SetColumn(badge, 0);
 
@@ -2651,7 +2723,7 @@ public partial class MainWindow : Window
             var titleStack = new StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal };
             titleStack.Children.Add(new TextBlock
             {
-                Text = item.AppName,
+                Text = displayApp,
                 Foreground = CreateFrozenBrush(accent),
                 FontSize = 9.8,
                 FontWeight = FontWeights.Bold,
