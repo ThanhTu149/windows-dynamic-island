@@ -10,6 +10,7 @@ public sealed class AppSettings
     public double BackdropDarkness { get; set; } = 0.46;
     public bool LockPosition { get; set; } = false;
     public bool AutoHideOnFullscreen { get; set; } = false;
+    public string TopTabDodgeMode { get; set; } = "AutoTuck"; // AutoTuck, AltOnly, Off
     public double? SavedLeft { get; set; }
     public double? SavedTop { get; set; }
 

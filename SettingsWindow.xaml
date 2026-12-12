@@ -278,6 +278,21 @@
                             </CheckBox>
                             <Border Style="{StaticResource HairlineDivider}"/>
 
+                            <Grid Margin="0,6">
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Style="{StaticResource SettingLabel}" Text="Né thanh Tab trình duyệt (Chrome/Edge)"/>
+                                    <TextBlock Style="{StaticResource SettingSub}" Text="Giữ phím Alt để xuyên chuột · Chuột giữa để thu tay"/>
+                                </StackPanel>
+                                <Border HorizontalAlignment="Right" VerticalAlignment="Center" Background="#14FFFFFF" CornerRadius="9" Padding="2.5">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Button x:Name="DodgeAutoTuckBtn" Style="{StaticResource SegmentBtn}" Content="Tự thu 8px" Tag="AutoTuck" Click="TopTabDodgeBtn_Click"/>
+                                        <Button x:Name="DodgeAltOnlyBtn" Style="{StaticResource SegmentBtn}" Content="Giữ Alt" Tag="AltOnly" Click="TopTabDodgeBtn_Click"/>
+                                        <Button x:Name="DodgeOffBtn" Style="{StaticResource SegmentBtn}" Content="Tắt" Tag="Off" Click="TopTabDodgeBtn_Click"/>
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+                            <Border Style="{StaticResource HairlineDivider}"/>
+
                             <Button Style="{StaticResource ActionPillBtn}" Content="Đưa Dynamic Island về chính giữa mép trên"
                                     HorizontalAlignment="Left" Margin="0,4,0,6" Click="ResetPosBtn_Click"/>
                         </StackPanel>

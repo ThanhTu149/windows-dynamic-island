@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
@@ -10,11 +11,15 @@ public static class NativeWindowHelper
     private const int WS_EX_TRANSPARENT = 0x00000020;
     private const int WS_EX_TOOLWINDOW = 0x00000080;
     private const int WS_EX_NOACTIVATE = 0x08000000;
+    private const int VK_MENU = 0x12; // Alt key
     private static readonly IntPtr HWND_TOPMOST = new(-1);
     private const uint SWP_NOMOVE = 0x0002;
     private const uint SWP_NOSIZE = 0x0001;
     private const uint SWP_NOZORDER = 0x0004;
     private const uint SWP_NOACTIVATE = 0x0010;
+
+    private static IntPtr _cachedFgHandle;
+    private static bool _cachedFgIsBrowser;
 
     [StructLayout(LayoutKind.Sequential)]
     public struct POINT
@@ -55,6 +60,72 @@ public static class NativeWindowHelper
 
     [DllImport("user32.dll")]
     private static extern bool SetForegroundWindow(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    private static extern short GetAsyncKeyState(int vKey);
+
+    [DllImport("user32.dll")]
+    private static extern bool IsZoomed(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
+
+    public static bool IsAltKeyPressed() => (GetAsyncKeyState(VK_MENU) & 0x8000) != 0;
+
+    /// <summary>
+    /// Toggles Win32 WS_EX_TRANSPARENT so mouse clicks pass straight through Dynamic Island to tabs underneath.
+    /// </summary>
+    public static void SetClickThrough(IntPtr handle, bool clickThrough)
+    {
+        if (handle == IntPtr.Zero) return;
+        int exStyle = GetWindowLong(handle, GWL_EXSTYLE);
+        int next = clickThrough ? (exStyle | WS_EX_TRANSPARENT) : (exStyle & ~WS_EX_TRANSPARENT);
+        if (next != exStyle)
+            SetWindowLong(handle, GWL_EXSTYLE, next);
+    }
+
+    /// <summary>
+    /// Returns true when the active foreground window is a tabbed browser (Chrome, Edge, Brave, Firefox, Opera, Vivaldi, Cốc Cốc, Arc)
+    /// touching the top edge of the primary screen (where tabs sit under Dynamic Island).
+    /// Zero allocations in steady state (process name cached per HWND).
+    /// </summary>
+    public static bool IsForegroundTopTabbedBrowser(Window ownWindow)
+    {
+        IntPtr fg = GetForegroundWindow();
+        if (fg == IntPtr.Zero) return false;
+
+        var ownHandle = new WindowInteropHelper(ownWindow).Handle;
+        if (fg == ownHandle) return false;
+
+        if (fg != _cachedFgHandle)
+        {
+            _cachedFgHandle = fg;
+            _cachedFgIsBrowser = false;
+            try
+            {
+                GetWindowThreadProcessId(fg, out uint pid);
+                if (pid > 4)
+                {
+                    using var p = Process.GetProcessById((int)pid);
+                    string name = p.ProcessName.ToLowerInvariant();
+                    _cachedFgIsBrowser = name is "chrome" or "msedge" or "brave" or "firefox"
+                        or "opera" or "vivaldi" or "browser" or "arc" or "zen" or "waterfox" or "floorp";
+                }
+            }
+            catch { }
+        }
+
+        if (!_cachedFgIsBrowser) return false;
+        if (!GetWindowRect(fg, out RECT rect)) return false;
+
+        var screen = System.Windows.Forms.Screen.PrimaryScreen;
+        if (screen == null) return false;
+
+        // Browser window spans top edge (maximized or snapped top) so its tab strip occupies Y = 0..40px
+        bool touchesTop = rect.Top <= screen.Bounds.Top + 12;
+        bool wideEnough = (rect.Right - rect.Left) >= screen.Bounds.Width * 0.55;
+        return touchesTop && (IsZoomed(fg) || wideEnough);
+    }
 
     public static void ConfigureOverlayStyle(Window window)
     {

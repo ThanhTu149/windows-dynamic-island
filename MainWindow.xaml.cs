@@ -22,6 +22,7 @@ public partial class MainWindow : Window
 {
     private enum IslandVisualState
     {
+        Tucked,
         IdlePill,
         CompactAudio,
         Expanded
@@ -104,6 +105,11 @@ public partial class MainWindow : Window
     private int _lastTabBeforeNotif;
     private int _sampleNotifIndex;
     private bool _isManuallyHidden;
+    private bool _isManuallyTucked;
+    private bool _isTopBrowserActive;
+    private bool _isAltClickThrough;
+    private double _lastBeatPunch;
+    private int _beatSwingDir = 1;
     private DateTime _lastMediaActiveAt = DateTime.MinValue;
     private DateTime _lastAudioPeakAt = DateTime.MinValue;
     private double _smoothedPeak;
@@ -407,6 +413,8 @@ public partial class MainWindow : Window
         RefreshBackdropSourceAndOpacity();
         UpdateBarColors();
         UpdateRoundedClip(force: true);
+        _isTopBrowserActive = _settings.TopTabDodgeMode == "AutoTuck" && NativeWindowHelper.IsForegroundTopTabbedBrowser(this);
+        EvaluateVisualState();
         AnimateToCurrentStateSize(isExpanding: _currentState == IslandVisualState.Expanded);
     }
 
@@ -816,6 +824,7 @@ public partial class MainWindow : Window
 
         _isSystemHudVisible = true;
         _isVolumeHudVisible = false;
+        RootShellHost.Margin = new Thickness(0, 3, 0, 0);
         SetTimerHighFreq(true);
         ApplyActiveViewVisibility();
 
@@ -861,6 +870,20 @@ public partial class MainWindow : Window
         _animTickCounter++;
 
         UpdateRoundedClip();
+
+        // Hold Alt = Instant Ghost Click-Through so user can click browser tabs directly through Dynamic Island
+        UpdateAltClickThrough();
+
+        // Check if a top-tabbed browser (Chrome/Edge/Brave/Firefox...) is focused (~350ms cadence, 0 allocs)
+        if (_animTickCounter % 10 == 0 && _settings.TopTabDodgeMode == "AutoTuck")
+        {
+            bool browserTop = NativeWindowHelper.IsForegroundTopTabbedBrowser(this);
+            if (browserTop != _isTopBrowserActive)
+            {
+                _isTopBrowserActive = browserTop;
+                EvaluateVisualState();
+            }
+        }
 
         // Detect hardware keyboard Volume / Mute keys (~130ms polling saves ~75% COM overhead)
         if (_animTickCounter % 4 == 0)
@@ -938,11 +961,20 @@ public partial class MainWindow : Window
                 UpdateEqualizerBars(_expandedEqScales, 0.17, bands);
         }
 
-        if (_animTickCounter % 2 == 0 || _isSystemHudVisible || _isNotifHudVisible)
+        // Run BassGlow border at full 30 FPS for zero-lag kick/clap reactivity; Aurora rotates smoothly at 15 FPS
+        bool bassGlowMode = _settings.BorderStyle == "BassGlow" && isPlayingAudio;
+        if (bassGlowMode || _animTickCounter % 2 == 0 || _isSystemHudVisible || _isNotifHudVisible)
             UpdateReactiveBorder(isPlayingAudio);
 
         if (eqVisible)
             UpdateAlbumArtMotion(isPlayingAudio);
+
+        if (_currentState == IslandVisualState.Tucked)
+        {
+            Color tc = isPlayingAudio ? GetEffectiveAccentColor() : Color.FromArgb(140, 255, 255, 255);
+            double boost = isPlayingAudio ? Math.Clamp(0.55 + _spectrumService.SubBassPunch * 0.45, 0.55, 1.0) : 0.55;
+            TuckedAccentBar.Background = CreateFrozenBrush(Color.FromArgb((byte)(boost * 255), tc.R, tc.G, tc.B));
+        }
 
         if (_animTickCounter % 4 == 0 && _currentState == IslandVisualState.Expanded && _activeTab == 0 && HasActiveAudioOrMedia())
         {
@@ -952,37 +984,74 @@ public partial class MainWindow : Window
         }
     }
 
+    private void UpdateAltClickThrough()
+    {
+        bool wantGhost = !_isEditingNote && !_isDragging && NativeWindowHelper.IsAltKeyPressed();
+        if (wantGhost == _isAltClickThrough) return;
+        _isAltClickThrough = wantGhost;
+
+        if (_windowHandle == IntPtr.Zero)
+            _windowHandle = new WindowInteropHelper(this).Handle;
+
+        NativeWindowHelper.SetClickThrough(_windowHandle, wantGhost);
+        IslandShell.BeginAnimation(OpacityProperty, new DoubleAnimation(wantGhost ? 0.18 : 1.0, TimeSpan.FromMilliseconds(120)));
+
+        if (wantGhost && _isHovered)
+        {
+            _isHovered = false;
+            EvaluateVisualState();
+        }
+    }
+
     /// <summary>
-    /// Smoothly sways &amp; bass-bounces the 56x56 and 22x22 album art covers while keeping
-    /// the background still image 100% crisp &amp; GPU-cached with zero per-frame re-rasterization.
+    /// Real beat-driven album cover motion: kicks sharply ON genuine spectral-flux drum/clap onsets
+    /// (alternating subtle tilt direction per hit) instead of a fake fixed sine wobble!
     /// </summary>
     private void UpdateAlbumArtMotion(bool isPlayingAudio)
     {
         double punch = isPlayingAudio ? _spectrumService.SubBassPunch : 0.0;
+        double bass = isPlayingAudio ? _spectrumService.BassEnergy : 0.0;
         double energy = isPlayingAudio ? Math.Clamp(_smoothedPeak, 0.0, 1.0) : 0.0;
 
         bool isMediaPlaying = (_latestSmtc.HasSession && _latestSmtc.IsPlaying) || isPlayingAudio;
         if (_settings.AnimateAlbumArt && isMediaPlaying && HasActiveAudioOrMedia())
         {
-            double effEnergy = isPlayingAudio ? energy : 0.35;
-            double effPunch = isPlayingAudio ? punch : (0.14 * Math.Max(0.0, Math.Sin(_motionPhase * 2.0)));
+            if (isPlayingAudio)
+            {
+                // Flip micro-tilt direction whenever a fresh real kick/clap transient hits!
+                if (punch > 0.38 && _lastBeatPunch <= 0.30)
+                    _beatSwingDir = -_beatSwingDir;
+                _lastBeatPunch = punch;
 
-            _motionPhase += 0.075 + effEnergy * 0.048;
+                _motionPhase += 0.045 + energy * 0.04;
+                double targetAngle = Math.Sin(_motionPhase) * (1.8 + bass * 2.2) + _beatSwingDir * punch * 5.2;
+                double targetScale = 1.0 + punch * 0.135 + bass * 0.025;
+                double targetBob = -punch * 2.4 + Math.Sin(_motionPhase * 1.5) * 0.7;
 
-            double targetAngle = Math.Sin(_motionPhase) * (5.2 + effEnergy * 2.6)
-                                 + Math.Cos(_motionPhase * 2.1) * effPunch * 3.0;
-            double targetScale = 1.0 + effPunch * 0.11 + effEnergy * 0.025;
-            double targetBob = Math.Sin(_motionPhase * 2.0) * (1.8 + effPunch * 1.5);
-
-            _artAngleCurrent = _artAngleCurrent * 0.72 + targetAngle * 0.28;
-            _artScaleCurrent = _artScaleCurrent * 0.58 + targetScale * 0.42;
-            _artBobCurrent = _artBobCurrent * 0.72 + targetBob * 0.28;
+                // Fast attack on real beats, smooth spring settle between beats
+                _artAngleCurrent = _artAngleCurrent * 0.55 + targetAngle * 0.45;
+                _artScaleCurrent = targetScale > _artScaleCurrent
+                    ? _artScaleCurrent * 0.25 + targetScale * 0.75
+                    : _artScaleCurrent * 0.68 + targetScale * 0.32;
+                _artBobCurrent = _artBobCurrent * 0.55 + targetBob * 0.45;
+            }
+            else
+            {
+                // Soft gentle breathing sway when media is playing while speaker is muted
+                _motionPhase += 0.055;
+                double targetAngle = Math.Sin(_motionPhase) * 3.0;
+                double targetScale = 1.0 + 0.015 * Math.Max(0.0, Math.Sin(_motionPhase * 2.0));
+                _artAngleCurrent = _artAngleCurrent * 0.80 + targetAngle * 0.20;
+                _artScaleCurrent = _artScaleCurrent * 0.80 + targetScale * 0.20;
+                _artBobCurrent *= 0.80;
+            }
         }
         else
         {
-            _artAngleCurrent *= 0.82;
-            _artScaleCurrent = _artScaleCurrent * 0.82 + 0.18;
-            _artBobCurrent *= 0.82;
+            _lastBeatPunch = 0;
+            _artAngleCurrent *= 0.80;
+            _artScaleCurrent = _artScaleCurrent * 0.80 + 0.20;
+            _artBobCurrent *= 0.80;
         }
 
         if (_currentState == IslandVisualState.Expanded)
@@ -1092,12 +1161,15 @@ public partial class MainWindow : Window
 
         if ((_settings.BorderStyle == "BassGlow" || _settings.BassGlowBorder) && _settings.BorderStyle != "Minimal" && isPlayingAudio)
         {
+            // Sharp spectral-flux BeatPunch flash ON real kicks/claps, settling cleanly back to subtle rim between beats!
             double punch = _spectrumService.SubBassPunch;
+            double bass = _spectrumService.BassEnergy;
+            double intensity = Math.Clamp(punch * 0.92 + bass * 0.20, 0.0, 1.0);
             Color accent = GetEffectiveAccentColor();
-            byte a = (byte)Math.Clamp(60 + punch * 185, 60, 245);
-            byte r = (byte)Math.Clamp(255 * (1 - punch) + accent.R * punch, 0, 255);
-            byte g = (byte)Math.Clamp(255 * (1 - punch) + accent.G * punch, 0, 255);
-            byte b = (byte)Math.Clamp(255 * (1 - punch) + accent.B * punch, 0, 255);
+            byte a = (byte)Math.Clamp(48 + intensity * 207, 48, 255);
+            byte r = (byte)Math.Clamp(225 * (1 - intensity) + accent.R * intensity, 0, 255);
+            byte g = (byte)Math.Clamp(225 * (1 - intensity) + accent.G * intensity, 0, 255);
+            byte b = (byte)Math.Clamp(225 * (1 - intensity) + accent.B * intensity, 0, 255);
             _solidBorderBrush.Color = Color.FromArgb(a, r, g, b);
         }
         else
@@ -1331,6 +1403,7 @@ public partial class MainWindow : Window
             IslandVisualState.Expanded => maxOp,
             IslandVisualState.CompactAudio => maxOp * 0.62,
             IslandVisualState.IdlePill => (useIdleVideo || useIdleImage) ? maxOp * 0.62 : 0.0,
+            IslandVisualState.Tucked => 0.0,
             _ => 0.0
         };
 
@@ -1375,13 +1448,19 @@ public partial class MainWindow : Window
     private void EvaluateVisualState()
     {
         bool hasMedia = HasActiveAudioOrMedia();
-        bool wantExpanded = _isHovered || _isPinnedOpen || _isExternalFileDragging || _isEditingNote;
+        bool hasHud = _isNotifHudVisible || _isSystemHudVisible || _isVolumeHudVisible;
+        bool wantExpanded = !_isAltClickThrough && (_isHovered || _isPinnedOpen || _isExternalFileDragging || _isEditingNote);
+        bool nearTopEdge = Top <= SystemParameters.VirtualScreenTop + 44;
+        bool wantTucked = !wantExpanded && !hasHud
+                          && (_isManuallyTucked || (_settings.TopTabDodgeMode == "AutoTuck" && nearTopEdge && _isTopBrowserActive));
 
         IslandVisualState next = wantExpanded
             ? IslandVisualState.Expanded
-            : hasMedia
-                ? IslandVisualState.CompactAudio
-                : IslandVisualState.IdlePill;
+            : wantTucked
+                ? IslandVisualState.Tucked
+                : hasMedia
+                    ? IslandVisualState.CompactAudio
+                    : IslandVisualState.IdlePill;
 
         if (next == _currentState)
         {
@@ -1402,6 +1481,12 @@ public partial class MainWindow : Window
 
         switch (_currentState)
         {
+            case IslandVisualState.Tucked:
+                // Ultra-slim 8px top-edge handle -> leaves 100% of Chrome/Edge tabs (Y=8..42px) completely clickable!
+                targetW = 118 * s;
+                targetH = 8;
+                targetGlow = 0.0;
+                break;
             case IslandVisualState.IdlePill:
                 bool hasWeather = IdleWeatherPanel.Visibility == Visibility.Visible;
                 double baseW = _pomoRunning ? (hasWeather ? 286 : 238) : (hasWeather ? 236 : 194);
@@ -1422,28 +1507,34 @@ public partial class MainWindow : Window
                 break;
         }
 
-        var duration = TimeSpan.FromMilliseconds(isExpanding ? 300 : 230);
+        RootShellHost.Margin = _currentState == IslandVisualState.Tucked
+            ? new Thickness(0, 0, 0, 0)
+            : new Thickness(0, 3, 0, 0);
+
+        var duration = TimeSpan.FromMilliseconds(isExpanding ? 290 : 210);
         IEasingFunction ease = isExpanding
             ? new BackEase { EasingMode = EasingMode.EaseOut, Amplitude = 0.18 }
             : new CubicEase { EasingMode = EasingMode.EaseOut };
 
         IslandShell.BeginAnimation(WidthProperty, new DoubleAnimation(targetW, duration) { EasingFunction = ease });
         IslandShell.BeginAnimation(HeightProperty, new DoubleAnimation(targetH, duration) { EasingFunction = ease });
-        AmbientGlowLayer.BeginAnimation(OpacityProperty, new DoubleAnimation(targetGlow, TimeSpan.FromMilliseconds(260)));
+        AmbientGlowLayer.BeginAnimation(OpacityProperty, new DoubleAnimation(targetGlow, TimeSpan.FromMilliseconds(240)));
     }
 
     private void ApplyActiveViewVisibility()
     {
-        bool inCompact = _currentState is IslandVisualState.IdlePill or IslandVisualState.CompactAudio;
+        bool inCompact = _currentState is IslandVisualState.Tucked or IslandVisualState.IdlePill or IslandVisualState.CompactAudio;
         bool showNotifHud = _isNotifHudVisible && inCompact;
         bool showSysHud = !showNotifHud && _isSystemHudVisible && inCompact;
         bool showVolHud = !showNotifHud && !showSysHud && _isVolumeHudVisible && inCompact;
+        bool noHud = !showNotifHud && !showSysHud && !showVolHud;
 
         NotificationHudView.Visibility = showNotifHud ? Visibility.Visible : Visibility.Collapsed;
         SystemHudView.Visibility = showSysHud ? Visibility.Visible : Visibility.Collapsed;
         VolumeHudView.Visibility = showVolHud ? Visibility.Visible : Visibility.Collapsed;
-        IdlePillView.Visibility = !showNotifHud && !showSysHud && !showVolHud && _currentState == IslandVisualState.IdlePill ? Visibility.Visible : Visibility.Collapsed;
-        CompactAudioView.Visibility = !showNotifHud && !showSysHud && !showVolHud && _currentState == IslandVisualState.CompactAudio ? Visibility.Visible : Visibility.Collapsed;
+        TuckedHandleView.Visibility = noHud && _currentState == IslandVisualState.Tucked ? Visibility.Visible : Visibility.Collapsed;
+        IdlePillView.Visibility = noHud && _currentState == IslandVisualState.IdlePill ? Visibility.Visible : Visibility.Collapsed;
+        CompactAudioView.Visibility = noHud && _currentState == IslandVisualState.CompactAudio ? Visibility.Visible : Visibility.Collapsed;
         ExpandedShellView.Visibility = _currentState == IslandVisualState.Expanded ? Visibility.Visible : Visibility.Collapsed;
 
         if (_currentState == IslandVisualState.Expanded)
@@ -1565,6 +1656,7 @@ public partial class MainWindow : Window
             }
         }
 
+        _isTopBrowserActive = _settings.TopTabDodgeMode == "AutoTuck" && NativeWindowHelper.IsForegroundTopTabbedBrowser(this);
         EvaluateVisualState();
 
         _slowTickCounter++;
@@ -2326,9 +2418,10 @@ public partial class MainWindow : Window
     private void ShowVolumeHudBriefly()
     {
         UpdateVolumeDisplay(triggerHud: false);
-        if (_currentState is IslandVisualState.IdlePill or IslandVisualState.CompactAudio)
+        if (_currentState is IslandVisualState.Tucked or IslandVisualState.IdlePill or IslandVisualState.CompactAudio)
         {
             _isVolumeHudVisible = true;
+            RootShellHost.Margin = new Thickness(0, 3, 0, 0);
             SetTimerHighFreq(true);
             ApplyActiveViewVisibility();
             double s = _settings.GetScaleFactor();
@@ -2413,6 +2506,7 @@ public partial class MainWindow : Window
         _isNotifHudVisible = true;
         _isSystemHudVisible = false;
         _isVolumeHudVisible = false;
+        RootShellHost.Margin = new Thickness(0, 3, 0, 0);
         SetTimerHighFreq(true);
         ApplyActiveViewVisibility();
 
@@ -2749,6 +2843,22 @@ public partial class MainWindow : Window
         _collapseDelayTimer.Start();
     }
 
+    private void IslandShell_MouseDown(object sender, MouseButtonEventArgs e)
+    {
+        // Middle-Click anywhere on Dynamic Island toggles manual Tuck (8px top handle) / Untuck instantly!
+        if (e.ChangedButton == MouseButton.Middle)
+        {
+            e.Handled = true;
+            _isManuallyTucked = !_isManuallyTucked;
+            if (_isManuallyTucked)
+            {
+                _isHovered = false;
+                _isPinnedOpen = false;
+            }
+            EvaluateVisualState();
+        }
+    }
+
     private void IslandShell_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
         if (e.OriginalSource is DependencyObject dep)
@@ -2843,7 +2953,7 @@ public partial class MainWindow : Window
         if (e.OriginalSource is DependencyObject dep && FindParent<System.Windows.Controls.Button>(dep) != null)
             return;
 
-        if (_currentState is IslandVisualState.IdlePill or IslandVisualState.CompactAudio)
+        if (_currentState is IslandVisualState.Tucked or IslandVisualState.IdlePill or IslandVisualState.CompactAudio)
         {
             _isPinnedOpen = true;
             EvaluateVisualState();

@@ -111,6 +111,7 @@ public partial class SettingsWindow : Window
         }
 
         StyleGroup(new[] { ScaleCompactBtn, ScaleStandardBtn, ScaleLargeBtn }, _settings.ScalePreset);
+        StyleGroup(new[] { DodgeAutoTuckBtn, DodgeAltOnlyBtn, DodgeOffBtn }, _settings.TopTabDodgeMode);
         StyleGroup(new[] { VizBars5Btn, VizMirror7Btn, VizWave9Btn }, _settings.VisualizerStyle);
         StyleGroup(new[] { ColorArtBtn, ColorRainbowBtn, ColorCustomBtn }, _settings.VisualizerColorMode);
         StyleGroup(new[] { BorderAuroraBtn, BorderBassBtn, BorderMinimalBtn }, _settings.BorderStyle);
@@ -134,6 +135,16 @@ public partial class SettingsWindow : Window
         if (sender is System.Windows.Controls.Button b && b.Tag is string preset)
         {
             _settings.ScalePreset = preset;
+            HighlightActiveSegmentButtons();
+            PushLiveChanges();
+        }
+    }
+
+    private void TopTabDodgeBtn_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is System.Windows.Controls.Button b && b.Tag is string mode)
+        {
+            _settings.TopTabDodgeMode = mode;
             HighlightActiveSegmentButtons();
             PushLiveChanges();
         }
@@ -320,6 +331,7 @@ public partial class SettingsWindow : Window
         _settings.BackdropDarkness = fresh.BackdropDarkness;
         _settings.LockPosition = fresh.LockPosition;
         _settings.AutoHideOnFullscreen = fresh.AutoHideOnFullscreen;
+        _settings.TopTabDodgeMode = fresh.TopTabDodgeMode;
         _settings.VisualizerStyle = fresh.VisualizerStyle;
         _settings.VisualizerColorMode = fresh.VisualizerColorMode;
         _settings.CustomAccentHex = fresh.CustomAccentHex;
