@@ -265,7 +265,7 @@ public partial class SettingsWindow : Window
     {
         if (_loading) return;
         string m = GeminiModelTextBox.Text.Trim();
-        _settings.GeminiModel = m.Length == 0 ? "gemini-flash-lite-latest" : m;
+        _settings.GeminiModel = m.Length == 0 ? Services.GeminiService.DefaultModel : m;
         PushLiveChanges();
     }
 

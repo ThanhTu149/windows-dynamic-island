@@ -63,7 +63,7 @@ public sealed class GeminiService : IDisposable
         if (string.IsNullOrWhiteSpace(apiKey))
             throw new InvalidOperationException("Chưa có Gemini API key. Mở ⚙️ Cài đặt → mục AI để dán key (lấy miễn phí tại aistudio.google.com/apikey).");
 
-        string useModel = _resolvedModel ?? (string.IsNullOrWhiteSpace(model) ? "gemini-flash-lite-latest" : model.Trim());
+        string useModel = _resolvedModel ?? (string.IsNullOrWhiteSpace(model) ? DefaultModel : model.Trim());
         var body = BuildBody(prompt);
 
         var sb = new StringBuilder();
@@ -114,6 +114,7 @@ public sealed class GeminiService : IDisposable
         return answer;
     }
 
+    public const string DefaultModel = "gemini-4-hydrogen";
     private const string LiteModel = "gemini-flash-lite-latest";
     private const string FlashModel = "gemini-flash-latest";
 

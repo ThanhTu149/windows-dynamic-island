@@ -60,7 +60,7 @@ public sealed class AppSettings
 
     // v4.4 Quick AI (Gemini). API key is stored DPAPI-encrypted (current Windows user only).
     public string GeminiApiKeyProtected { get; set; } = "";
-    public string GeminiModel { get; set; } = "gemini-flash-lite-latest";
+    public string GeminiModel { get; set; } = "gemini-4-hydrogen";
 
     public double GetScaleFactor() => ScalePreset switch
     {
