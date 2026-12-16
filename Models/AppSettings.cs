@@ -47,6 +47,21 @@ public sealed class AppSettings
     public string QuickNoteText { get; set; } = "";
     public List<string> ShelfFiles { get; set; } = new();
 
+    // v4.4 Live Activities: privacy dot, downloads, Bluetooth headphones
+    public bool ShowPrivacyIndicator { get; set; } = true;
+    public bool ShowDownloadActivity { get; set; } = true;
+    public bool ShowBluetoothHud { get; set; } = true;
+
+    // v4.4 Schedule / deadlines
+    public bool ScheduleReminders { get; set; } = true;
+    public int ScheduleReminderMinutes { get; set; } = 10;
+    public string ScheduleIcsUrl { get; set; } = "";
+    public List<ScheduleItem> ScheduleItems { get; set; } = new();
+
+    // v4.4 Quick AI (Gemini). API key is stored DPAPI-encrypted (current Windows user only).
+    public string GeminiApiKeyProtected { get; set; } = "";
+    public string GeminiModel { get; set; } = "gemini-flash-latest";
+
     public double GetScaleFactor() => ScalePreset switch
     {
         "Compact" => 0.90,

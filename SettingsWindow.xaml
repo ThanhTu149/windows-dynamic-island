@@ -482,6 +482,91 @@
                         </StackPanel>
                     </Border>
 
+                    <!-- SECTION 3.6: LIVE ACTIVITIES, SCHEDULE & QUICK AI (v4.4) -->
+                    <TextBlock Style="{StaticResource SectionEyebrow}" Text="LIVE ACTIVITIES, LỊCH HỌC &amp; AI"/>
+                    <Border Style="{StaticResource SectionCard}">
+                        <StackPanel>
+                            <CheckBox x:Name="PrivacyCheck" Style="{StaticResource AppleToggleSwitch}" Margin="0,6"
+                                      Checked="AnyCheck_Changed" Unchecked="AnyCheck_Changed">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource SettingLabel}" Text="Chấm báo micro / camera (như iPhone)"/>
+                                    <TextBlock Style="{StaticResource SettingSub}" Text="Cam = đang dùng micro · Xanh = đang dùng camera"/>
+                                </StackPanel>
+                            </CheckBox>
+                            <Border Style="{StaticResource HairlineDivider}"/>
+
+                            <CheckBox x:Name="DownloadCheck" Style="{StaticResource AppleToggleSwitch}" Margin="0,5"
+                                      Checked="AnyCheck_Changed" Unchecked="AnyCheck_Changed">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource SettingLabel}" Text="Tiến trình tải file (Chrome, Edge, Firefox)"/>
+                                    <TextBlock Style="{StaticResource SettingSub}" Text="Hiện dung lượng + tốc độ, bấm để mở thư mục Downloads"/>
+                                </StackPanel>
+                            </CheckBox>
+                            <Border Style="{StaticResource HairlineDivider}"/>
+
+                            <CheckBox x:Name="BluetoothCheck" Style="{StaticResource AppleToggleSwitch}" Margin="0,5"
+                                      Checked="AnyCheck_Changed" Unchecked="AnyCheck_Changed">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource SettingLabel}" Text="Báo tai nghe Bluetooth + % pin"/>
+                                </StackPanel>
+                            </CheckBox>
+                            <Border Style="{StaticResource HairlineDivider}"/>
+
+                            <CheckBox x:Name="ReminderCheck" Style="{StaticResource AppleToggleSwitch}" Margin="0,5"
+                                      Checked="AnyCheck_Changed" Unchecked="AnyCheck_Changed">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource SettingLabel}" Text="Nhắc trước giờ học / deadline"/>
+                                </StackPanel>
+                            </CheckBox>
+                            <StackPanel Margin="0,3">
+                                <Grid Margin="0,0,0,4">
+                                    <TextBlock Style="{StaticResource SettingSub}" Text="Nhắc trước" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="ReminderValText" Style="{StaticResource ValueText}" Text="10 phút"/>
+                                </Grid>
+                                <Slider x:Name="ReminderSlider" Style="{StaticResource AppleSlider}" Minimum="5" Maximum="60" TickFrequency="5" IsSnapToTickEnabled="True" Value="10" ValueChanged="AnySlider_ValueChanged"/>
+                            </StackPanel>
+                            <Border Style="{StaticResource HairlineDivider}"/>
+
+                            <StackPanel Margin="0,4">
+                                <TextBlock Style="{StaticResource SettingLabel}" Text="Đồng bộ lịch iCal (tùy chọn)"/>
+                                <TextBlock Style="{StaticResource SettingSub}" Text="Google Calendar → Cài đặt lịch → &quot;Địa chỉ bí mật ở định dạng iCal&quot;" Margin="0,1,0,6"/>
+                                <TextBox x:Name="IcsUrlTextBox" Style="{StaticResource DarkTextBox}" TextChanged="IcsUrlTextBox_TextChanged"
+                                         ToolTip="Dán link .ics (https://... hoặc webcal://...)"/>
+                                <TextBlock x:Name="IcsStatusText" Style="{StaticResource SettingSub}" Text="" Margin="0,4,0,0"/>
+                            </StackPanel>
+                            <Border Style="{StaticResource HairlineDivider}"/>
+
+                            <StackPanel Margin="0,4,0,6">
+                                <TextBlock Style="{StaticResource SettingLabel}" Text="Gemini API key (cho tab AI)"/>
+                                <TextBlock Style="{StaticResource SettingSub}" Text="Lấy miễn phí tại aistudio.google.com/apikey · lưu mã hóa trên máy này" Margin="0,1,0,6"/>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <PasswordBox x:Name="GeminiKeyBox" Grid.Column="0" Background="#0A0C12" Foreground="#F5FFFFFF" CaretBrush="#FF64D2FF"
+                                                 BorderBrush="#24FFFFFF" BorderThickness="1" Padding="10,6.5" FontSize="12" PasswordChar="●">
+                                        <PasswordBox.Template>
+                                            <ControlTemplate TargetType="PasswordBox">
+                                                <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                                        BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="9">
+                                                    <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}"/>
+                                                </Border>
+                                            </ControlTemplate>
+                                        </PasswordBox.Template>
+                                    </PasswordBox>
+                                    <Button Grid.Column="1" Style="{StaticResource ActionPillBtn}" Content="Lưu key" Margin="6,0,0,0" Click="SaveGeminiKeyBtn_Click"/>
+                                </Grid>
+                                <TextBlock x:Name="GeminiKeyStatus" Style="{StaticResource SettingSub}" Text="" Margin="0,4,0,8"/>
+                                <Grid>
+                                    <TextBlock Style="{StaticResource SettingSub}" Text="Model" VerticalAlignment="Center"/>
+                                    <TextBox x:Name="GeminiModelTextBox" Style="{StaticResource DarkTextBox}" Width="220" HorizontalAlignment="Right"
+                                             TextChanged="GeminiModelTextBox_TextChanged"/>
+                                </Grid>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
                     <!-- SECTION 4: POMODORO & FAST STARTUP -->
                     <TextBlock Style="{StaticResource SectionEyebrow}" Text="POMODORO &amp; HỆ THỐNG"/>
                     <Border Style="{StaticResource SectionCard}" Margin="0,0,0,8">

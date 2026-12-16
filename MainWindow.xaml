@@ -268,6 +268,9 @@
                         <!-- Alert Dot for Low Battery / General Notifications -->
                         <Ellipse x:Name="SystemHudDot" Width="6.5" Height="6.5" Fill="#FFFF453A"
                                  HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
+                        <!-- Glyph icon (headphones / mic / camera / calendar) via Segoe MDL2 Assets -->
+                        <TextBlock x:Name="SystemHudGlyph" FontFamily="Segoe MDL2 Assets" FontSize="8.5" Text=""
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
                     </Grid>
                     <TextBlock x:Name="SystemHudTitle" Grid.Column="1" Text="Đang sạc pin"
                                Foreground="#F6FFFFFF" FontSize="11.5" FontWeight="SemiBold"
@@ -275,6 +278,35 @@
                     <TextBlock x:Name="SystemHudValue" Grid.Column="2" Text="96%"
                                Foreground="#FF30D158" FontSize="12" FontWeight="Bold"
                                VerticalAlignment="Center" Margin="8,0,0,0"/>
+                </Grid>
+
+                <!-- ================= DOWNLOAD LIVE ACTIVITY (304x36) ================= -->
+                <Grid x:Name="DownloadHudView" Visibility="Collapsed" Margin="13,0,14,0" Cursor="Hand"
+                      PreviewMouseLeftButtonDown="DownloadHudView_MouseDown">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <Grid Grid.Column="0" Width="18" Height="18" VerticalAlignment="Center" Margin="0,0,9,0">
+                        <Ellipse x:Name="DownloadRingBg" Stroke="#3A0A84FF" StrokeThickness="2.1"/>
+                        <Path x:Name="DownloadRingArc" Stroke="#FF0A84FF" StrokeThickness="2.1" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                              RenderTransformOrigin="0.5,0.5">
+                            <Path.RenderTransform>
+                                <RotateTransform x:Name="DownloadRingRotate" Angle="0"/>
+                            </Path.RenderTransform>
+                        </Path>
+                        <Viewbox Width="9" Height="9">
+                            <Canvas Width="24" Height="24">
+                                <Path x:Name="DownloadIconPath" Stroke="#FF64D2FF" StrokeThickness="3.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                      Data="M 12,3 L 12,17 M 5.5,11 L 12,17.5 L 18.5,11"/>
+                            </Canvas>
+                        </Viewbox>
+                    </Grid>
+                    <TextBlock x:Name="DownloadHudTitle" Grid.Column="1" Text="Đang tải xuống" Foreground="#F6FFFFFF"
+                               FontSize="11.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="DownloadHudValue" Grid.Column="2" Text="0 MB" Foreground="#FF64D2FF"
+                               FontSize="11" FontWeight="Bold" VerticalAlignment="Center" Margin="8,0,0,0"/>
                 </Grid>
 
                 <!-- ================= APP LIVE NOTIFICATION BANNER (368x58, CornerRadius=29) ================= -->
@@ -389,7 +421,9 @@
                                 <Button x:Name="TabMusicBtn" Style="{StaticResource IslandTabButton}" Content="Nhạc" PreviewMouseLeftButtonDown="TabButton_MouseDown" Tag="0"/>
                                 <Button x:Name="TabShelfBtn" Style="{StaticResource IslandTabButton}" Content="File" PreviewMouseLeftButtonDown="TabButton_MouseDown" Tag="1"/>
                                 <Button x:Name="TabPomodoroBtn" Style="{StaticResource IslandTabButton}" Content="Học" PreviewMouseLeftButtonDown="TabButton_MouseDown" Tag="2"/>
+                                <Button x:Name="TabScheduleBtn" Style="{StaticResource IslandTabButton}" Content="Lịch" PreviewMouseLeftButtonDown="TabButton_MouseDown" Tag="6"/>
                                 <Button x:Name="TabNotesBtn" Style="{StaticResource IslandTabButton}" Content="Ghi chú" PreviewMouseLeftButtonDown="TabButton_MouseDown" Tag="3"/>
+                                <Button x:Name="TabAiBtn" Style="{StaticResource IslandTabButton}" Content="AI" PreviewMouseLeftButtonDown="TabButton_MouseDown" Tag="7"/>
                                 <Button x:Name="TabSystemBtn" Style="{StaticResource IslandTabButton}" Content="Máy" PreviewMouseLeftButtonDown="TabButton_MouseDown" Tag="4"/>
                             </StackPanel>
                         </Border>
@@ -991,8 +1025,131 @@
                             </Grid>
                         </Border>
                     </Grid>
+
+                    <!-- ================= TAB 6: LỊCH HỌC & DEADLINE ================= -->
+                    <Grid x:Name="ExpandedScheduleContent" Grid.Row="1" Visibility="Collapsed">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="1.25*"/>
+                            <ColumnDefinition Width="10"/>
+                            <ColumnDefinition Width="1*"/>
+                        </Grid.ColumnDefinitions>
+
+                        <Border Grid.Column="0" Background="#0EFFFFFF" BorderBrush="#1CFFFFFF" BorderThickness="0.9" CornerRadius="15" Padding="11,9">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="*"/>
+                                </Grid.RowDefinitions>
+                                <Grid Grid.Row="0" Margin="0,0,0,7">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Ellipse Width="6" Height="6" Fill="#FFFF375F" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                                        <TextBlock Text="SẮP TỚI" Foreground="#EBFF6B88" FontSize="9.5" FontWeight="Bold"/>
+                                    </StackPanel>
+                                    <TextBlock x:Name="ScheduleCountText" Text="7 ngày tới" Foreground="#66FFFFFF" FontSize="9.5"
+                                               HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                                </Grid>
+                                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                    <StackPanel x:Name="ScheduleListPanel"/>
+                                </ScrollViewer>
+                                <TextBlock x:Name="ScheduleEmptyHint" Grid.Row="1" Text="Chưa có lịch nào.&#x0a;Thêm lớp học hoặc deadline ở bên phải →"
+                                           Foreground="#66FFFFFF" FontSize="10" TextAlignment="Center" TextWrapping="Wrap"
+                                           VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                            </Grid>
+                        </Border>
+
+                        <Border Grid.Column="2" Background="#0EFFFFFF" BorderBrush="#1CFFFFFF" BorderThickness="0.9" CornerRadius="15" Padding="10,9">
+                            <StackPanel>
+                                <TextBlock Text="THÊM LỊCH" Foreground="#92FFFFFF" FontSize="9.5" FontWeight="Bold" Margin="0,0,0,6"/>
+                                <TextBox x:Name="ScheduleTitleBox" Style="{StaticResource IslandInputBox}" Tag="Tên môn / deadline"
+                                         PreviewMouseLeftButtonDown="IslandInput_PreviewMouseDown" LostKeyboardFocus="QuickNoteBox_LostKeyboardFocus"
+                                         PreviewKeyDown="ScheduleInput_PreviewKeyDown"/>
+                                <Grid Margin="0,5,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="5"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox x:Name="ScheduleTimeBox" Grid.Column="0" Style="{StaticResource IslandInputBox}" Tag="Giờ 7:30"
+                                             PreviewMouseLeftButtonDown="IslandInput_PreviewMouseDown" LostKeyboardFocus="QuickNoteBox_LostKeyboardFocus"
+                                             PreviewKeyDown="ScheduleInput_PreviewKeyDown"/>
+                                    <TextBox x:Name="ScheduleDayBox" Grid.Column="2" Style="{StaticResource IslandInputBox}" Tag="T2 / 20/12"
+                                             PreviewMouseLeftButtonDown="IslandInput_PreviewMouseDown" LostKeyboardFocus="QuickNoteBox_LostKeyboardFocus"
+                                             PreviewKeyDown="ScheduleInput_PreviewKeyDown"/>
+                                </Grid>
+                                <Grid Margin="0,6,0,0">
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
+                                        <Button x:Name="ScheduleKindClassBtn" Style="{StaticResource MiniPillButton}" Content="Lớp" Tag="Class" Padding="8,0" Click="ScheduleKindBtn_Click" Margin="0,0,4,0"/>
+                                        <Button x:Name="ScheduleKindDeadlineBtn" Style="{StaticResource MiniPillButton}" Content="Deadline" Tag="Deadline" Padding="7,0" Click="ScheduleKindBtn_Click"/>
+                                    </StackPanel>
+                                    <Button Style="{StaticResource BlueAccentPillButton}" Content="+ Thêm" Height="20" Padding="8,0" FontSize="9.5"
+                                            HorizontalAlignment="Right" Click="ScheduleAddBtn_Click"/>
+                                </Grid>
+                                <TextBlock x:Name="ScheduleFormHint" Text="Ngày: T2–T7, CN = hằng tuần · 20/12 · mai" Foreground="#5CFFFFFF"
+                                           FontSize="9" TextWrapping="Wrap" Margin="1,6,0,0"/>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+
+                    <!-- ================= TAB 7: HỎI AI NHANH (GEMINI) ================= -->
+                    <Grid x:Name="ExpandedAiContent" Grid.Row="1" Visibility="Collapsed">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+
+                        <Border Grid.Row="0" Background="#0EFFFFFF" BorderBrush="#1CFFFFFF" BorderThickness="0.9" CornerRadius="15" Padding="11,8">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="*"/>
+                                </Grid.RowDefinitions>
+                                <Grid Grid.Row="0" Margin="0,0,0,5">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock Text="✦" Foreground="#FFBF5AF2" FontSize="10" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                                        <TextBlock Text="GEMINI" Foreground="#EBD6A6FF" FontSize="9.5" FontWeight="Bold" VerticalAlignment="Center"/>
+                                        <TextBlock x:Name="AiStatusText" Text="" Foreground="#7AFFFFFF" FontSize="9.5" VerticalAlignment="Center" Margin="7,0,0,0"/>
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                        <Button Style="{StaticResource TextLinkButton}" Content="Copy" Foreground="#FF64D2FF" Margin="0,0,6,0" Click="AiCopyBtn_Click"/>
+                                        <Button Style="{StaticResource TextLinkButton}" Content="Cuộc mới" Click="AiClearBtn_Click"/>
+                                    </StackPanel>
+                                </Grid>
+                                <ScrollViewer x:Name="AiAnswerScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                    <TextBlock x:Name="AiAnswerText" Foreground="#EBFFFFFF" FontSize="11" TextWrapping="Wrap" LineHeight="16"
+                                               Text="Hỏi bất cứ điều gì: giải bài, dịch nhanh, giải thích code..."/>
+                                </ScrollViewer>
+                            </Grid>
+                        </Border>
+
+                        <Grid Grid.Row="1" Margin="0,7,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBox x:Name="AiInputBox" Grid.Column="0" Style="{StaticResource IslandInputBox}" Height="30"
+                                     Tag="Hỏi Gemini... (Enter để gửi)"
+                                     PreviewMouseLeftButtonDown="IslandInput_PreviewMouseDown" LostKeyboardFocus="QuickNoteBox_LostKeyboardFocus"
+                                     PreviewKeyDown="AiInputBox_PreviewKeyDown"/>
+                            <Button x:Name="AiSendBtn" Grid.Column="1" Style="{StaticResource TintedCircleButton}" Width="30" Height="30" Margin="7,0,0,0"
+                                    Background="#40BF5AF2" BorderBrush="#99BF5AF2" BorderThickness="0.9" Click="AiSendBtn_Click" ToolTip="Gửi">
+                                <Viewbox Width="12" Height="12">
+                                    <Canvas Width="24" Height="24">
+                                        <Path x:Name="AiSendIcon" Stroke="#FFE9D5FF" StrokeThickness="3" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                              Data="M 12,20 L 12,4 M 5,11 L 12,4 L 19,11"/>
+                                    </Canvas>
+                                </Viewbox>
+                            </Button>
+                        </Grid>
+                    </Grid>
                 </Grid>
             </Grid>
         </Border>
+
+        <!-- iPhone-style privacy indicators beside the island: orange = microphone, green = camera -->
+        <StackPanel x:Name="PrivacyDotsPanel" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top"
+                    Margin="0,14,-17,0" IsHitTestVisible="False">
+            <Ellipse x:Name="CameraDot" Width="7" Height="7" Fill="#FF30D158" Visibility="Collapsed" Margin="0,0,3,0"/>
+            <Ellipse x:Name="MicDot" Width="7" Height="7" Fill="#FFFF9F0A" Visibility="Collapsed"/>
+        </StackPanel>
     </Grid>
 </Window>

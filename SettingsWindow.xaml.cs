@@ -59,6 +59,14 @@ public partial class SettingsWindow : Window
         SystemHudCheck.IsChecked = _settings.ShowSystemLiveHud;
         ShowAppNotifCheck.IsChecked = _settings.ShowAppNotifications;
         FilterSysNotifCheck.IsChecked = _settings.FilterSystemNotifications;
+        PrivacyCheck.IsChecked = _settings.ShowPrivacyIndicator;
+        DownloadCheck.IsChecked = _settings.ShowDownloadActivity;
+        BluetoothCheck.IsChecked = _settings.ShowBluetoothHud;
+        ReminderCheck.IsChecked = _settings.ScheduleReminders;
+        ReminderSlider.Value = Math.Clamp(_settings.ScheduleReminderMinutes, 5, 60);
+        IcsUrlTextBox.Text = _settings.ScheduleIcsUrl;
+        GeminiModelTextBox.Text = _settings.GeminiModel;
+        GeminiKeyStatus.Text = string.IsNullOrEmpty(_settings.GeminiApiKeyProtected) ? "Chưa có key" : "Đã lưu key ✓ (dán key mới để thay)";
         ShowIdleWpCheck.IsChecked = _settings.ShowIdleWallpaper;
         ShowWeatherCheck.IsChecked = _settings.ShowWeather;
         StartupCheck.IsChecked = _getStartupEnabled();
@@ -84,6 +92,7 @@ public partial class SettingsWindow : Window
         PomoFocusValText.Text = $"{(int)PomoFocusSlider.Value} phút";
         PomoBreakValText.Text = $"{(int)PomoBreakSlider.Value} phút";
         NotifDurValText.Text = $"{NotifDurSlider.Value / 10.0:F1}s";
+        ReminderValText.Text = $"{(int)ReminderSlider.Value} phút";
     }
 
     private void UpdateWallpaperPathLabel()
@@ -204,6 +213,7 @@ public partial class SettingsWindow : Window
         _settings.PomodoroFocusMinutes = (int)PomoFocusSlider.Value;
         _settings.PomodoroBreakMinutes = (int)PomoBreakSlider.Value;
         _settings.NotificationDurationSeconds = Math.Round(NotifDurSlider.Value) / 10.0;
+        _settings.ScheduleReminderMinutes = (int)ReminderSlider.Value;
 
         UpdateSliderLabels();
         PushLiveChanges();
@@ -220,6 +230,10 @@ public partial class SettingsWindow : Window
         _settings.ShowSystemLiveHud = SystemHudCheck.IsChecked == true;
         _settings.ShowAppNotifications = ShowAppNotifCheck.IsChecked == true;
         _settings.FilterSystemNotifications = FilterSysNotifCheck.IsChecked == true;
+        _settings.ShowPrivacyIndicator = PrivacyCheck.IsChecked == true;
+        _settings.ShowDownloadActivity = DownloadCheck.IsChecked == true;
+        _settings.ShowBluetoothHud = BluetoothCheck.IsChecked == true;
+        _settings.ScheduleReminders = ReminderCheck.IsChecked == true;
         _settings.ShowIdleWallpaper = ShowIdleWpCheck.IsChecked == true;
         _settings.ShowWeather = ShowWeatherCheck.IsChecked == true;
         PushLiveChanges();
@@ -236,6 +250,36 @@ public partial class SettingsWindow : Window
     {
         if (_loading) return;
         _settings.WeatherCity = WeatherCityTextBox.Text;
+        PushLiveChanges();
+    }
+
+    private void IcsUrlTextBox_TextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e)
+    {
+        if (_loading) return;
+        _settings.ScheduleIcsUrl = IcsUrlTextBox.Text.Trim();
+        IcsStatusText.Text = _settings.ScheduleIcsUrl.Length == 0 ? "" : "Sẽ đồng bộ trong vài giây...";
+        PushLiveChanges();
+    }
+
+    private void GeminiModelTextBox_TextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e)
+    {
+        if (_loading) return;
+        string m = GeminiModelTextBox.Text.Trim();
+        _settings.GeminiModel = m.Length == 0 ? "gemini-flash-latest" : m;
+        PushLiveChanges();
+    }
+
+    private void SaveGeminiKeyBtn_Click(object sender, RoutedEventArgs e)
+    {
+        string key = GeminiKeyBox.Password.Trim();
+        if (key.Length < 20)
+        {
+            GeminiKeyStatus.Text = "Key có vẻ chưa đủ (key Gemini thường bắt đầu bằng \"AIza\")";
+            return;
+        }
+        _settings.GeminiApiKeyProtected = WindowsDynamicIsland.Services.GeminiService.Protect(key);
+        GeminiKeyBox.Password = "";
+        GeminiKeyStatus.Text = "Đã lưu key ✓ (mã hóa DPAPI, chỉ tài khoản Windows này đọc được)";
         PushLiveChanges();
     }
 
@@ -346,6 +390,11 @@ public partial class SettingsWindow : Window
         _settings.ShowAppNotifications = fresh.ShowAppNotifications;
         _settings.FilterSystemNotifications = fresh.FilterSystemNotifications;
         _settings.NotificationDurationSeconds = fresh.NotificationDurationSeconds;
+        _settings.ShowPrivacyIndicator = fresh.ShowPrivacyIndicator;
+        _settings.ShowDownloadActivity = fresh.ShowDownloadActivity;
+        _settings.ShowBluetoothHud = fresh.ShowBluetoothHud;
+        _settings.ScheduleReminders = fresh.ScheduleReminders;
+        _settings.ScheduleReminderMinutes = fresh.ScheduleReminderMinutes;
         _settings.ShowWeather = fresh.ShowWeather;
         _settings.ShowIdleWallpaper = fresh.ShowIdleWallpaper;
         _settings.PomodoroFocusMinutes = fresh.PomodoroFocusMinutes;

@@ -59,6 +59,20 @@ public partial class MainWindow : Window
     private readonly ClipboardHistoryService _clipboardService = new();
     private readonly YouTubeThumbnailService _youtubeThumb = new();
     private readonly NotificationListenerService _notificationService = new();
+    private readonly PrivacyIndicatorService _privacyService = new();
+    private readonly BluetoothAudioService _bluetoothService = new();
+    private readonly DownloadWatcherService _downloadService = new();
+    private readonly ScheduleService _scheduleService = new();
+    private readonly GeminiService _geminiService = new();
+
+    // v4.4 Live Activities state
+    private bool _isDownloadHudActive;
+    private DateTime _downloadDoneUntilUtc = DateTime.MinValue;
+    private string? _lastCompletedDownload;
+    private readonly HashSet<string> _remindedScheduleKeys = new();
+    private string _scheduleKind = "Class";
+    private CancellationTokenSource? _aiCts;
+    private string _lastAiAnswer = "";
 
     private readonly DispatcherTimer _animTimer;
     private readonly DispatcherTimer _collapseDelayTimer;
@@ -255,6 +269,18 @@ public partial class MainWindow : Window
                 _notificationService.NotificationReceived += OnAppNotificationReceived;
                 _notificationService.HistoryChanged += () => Dispatcher.BeginInvoke(RebuildNotificationsUi);
                 _notificationService.Start();
+
+                // v4.4 Live Activities (all event-driven or piggy-backed on the 1s slow timer)
+                _privacyService.UsageStarted += OnPrivacyUsageStarted;
+                _bluetoothService.HeadsetConnected += OnHeadsetConnected;
+                _bluetoothService.Start();
+                _downloadService.DownloadCompleted += OnDownloadCompleted;
+                _downloadService.Start();
+                _scheduleService.IcsUpdated += () => Dispatcher.BeginInvoke(RebuildScheduleUi);
+                _scheduleService.RefreshIcsIfNeeded(_settings.ScheduleIcsUrl);
+                UpdateCircularArc(DownloadRingArc, 18.0, 2.1, 0.3);
+                UpdateScheduleKindButtons();
+                RebuildScheduleUi();
                 await _mediaService.InitializeAsync();
                 _ = RefreshWeatherAsync(force: true);
             }));
@@ -373,6 +399,12 @@ public partial class MainWindow : Window
             : _settings.IdleGreeting;
 
         LockIndicatorIcon.Visibility = _settings.LockPosition ? Visibility.Visible : Visibility.Collapsed;
+        _geminiService.SetPreferredModel(_settings.GeminiModel);
+        if (!deferHeavyAssets)
+        {
+            _scheduleService.RefreshIcsIfNeeded(_settings.ScheduleIcsUrl);
+            if (IsLoaded) RebuildScheduleUi();
+        }
         _notificationService.FilterSystemNoise = _settings.FilterSystemNotifications;
         _notifHudTimer.Interval = TimeSpan.FromSeconds(Math.Clamp(_settings.NotificationDurationSeconds, 3.0, 10.0));
         if (!_settings.ShowAppNotifications && _isNotifHudVisible)
@@ -841,7 +873,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private void ShowSystemLiveHud(string title, string value, Color accentColor, bool isChargingBolt = false, double ringFraction = 0.85)
+    private void ShowSystemLiveHud(string title, string value, Color accentColor, bool isChargingBolt = false, double ringFraction = 0.85, string? glyph = null)
     {
         if (!_settings.ShowSystemLiveHud || _isManuallyHidden) return;
 
@@ -855,7 +887,11 @@ public partial class MainWindow : Window
 
         SystemHudBolt.Visibility = isChargingBolt ? Visibility.Visible : Visibility.Collapsed;
         SystemHudBoltPath.Fill = brush;
-        SystemHudDot.Visibility = isChargingBolt ? Visibility.Collapsed : Visibility.Visible;
+        bool hasGlyph = !isChargingBolt && !string.IsNullOrEmpty(glyph);
+        SystemHudGlyph.Visibility = hasGlyph ? Visibility.Visible : Visibility.Collapsed;
+        SystemHudGlyph.Text = glyph ?? "";
+        SystemHudGlyph.Foreground = brush;
+        SystemHudDot.Visibility = isChargingBolt || hasGlyph ? Visibility.Collapsed : Visibility.Visible;
         SystemHudDot.Fill = brush;
 
         SystemHudValue.Foreground = brush;
@@ -938,10 +974,13 @@ public partial class MainWindow : Window
 
         bool auroraActive = _settings.BorderStyle == "Aurora" && (isPlayingAudio || _currentState == IslandVisualState.Expanded);
         bool needFast = isPlayingAudio || _isHovered || _isDragging || auroraActive
-                        || _isSystemHudVisible || _isVolumeHudVisible || _isNotifHudVisible
+                        || _isSystemHudVisible || _isVolumeHudVisible || _isNotifHudVisible || _isDownloadHudActive
                         || (_latestSmtc.HasSession && _latestSmtc.IsPlaying)
                         || DateTime.UtcNow < _pomoFlashUntilUtc;
         SetTimerHighFreq(needFast);
+
+        if (_isDownloadHudActive && _downloadService.Current != null)
+            DownloadRingRotate.Angle = (DownloadRingRotate.Angle + 11) % 360;
 
         // Non-SMTC audio fallback
         if (!_latestSmtc.HasSession || !_latestSmtc.IsPlaying)
@@ -1558,6 +1597,13 @@ public partial class MainWindow : Window
             ? new Thickness(0, 0, 0, 0)
             : new Thickness(0, 3, 0, 0);
 
+        // Download Live Activity widens the collapsed pill
+        if (_currentState is IslandVisualState.IdlePill or IslandVisualState.CompactAudio && IsDownloadHudShown())
+        {
+            targetW = 304 * s;
+            targetH = 36 * s;
+        }
+
         var duration = TimeSpan.FromMilliseconds(isExpanding ? 290 : 210);
         IEasingFunction ease = isExpanding
             ? new BackEase { EasingMode = EasingMode.EaseOut, Amplitude = 0.18 }
@@ -1575,27 +1621,35 @@ public partial class MainWindow : Window
         bool showSysHud = !showNotifHud && _isSystemHudVisible && inCompact;
         bool showVolHud = !showNotifHud && !showSysHud && _isVolumeHudVisible && inCompact;
         bool noHud = !showNotifHud && !showSysHud && !showVolHud;
+        bool showDlHud = noHud && IsDownloadHudShown();
 
         NotificationHudView.Visibility = showNotifHud ? Visibility.Visible : Visibility.Collapsed;
         SystemHudView.Visibility = showSysHud ? Visibility.Visible : Visibility.Collapsed;
         VolumeHudView.Visibility = showVolHud ? Visibility.Visible : Visibility.Collapsed;
+        DownloadHudView.Visibility = showDlHud ? Visibility.Visible : Visibility.Collapsed;
         TuckedHandleView.Visibility = noHud && _currentState == IslandVisualState.Tucked ? Visibility.Visible : Visibility.Collapsed;
-        IdlePillView.Visibility = noHud && _currentState == IslandVisualState.IdlePill ? Visibility.Visible : Visibility.Collapsed;
-        CompactAudioView.Visibility = noHud && _currentState == IslandVisualState.CompactAudio ? Visibility.Visible : Visibility.Collapsed;
+        IdlePillView.Visibility = noHud && !showDlHud && _currentState == IslandVisualState.IdlePill ? Visibility.Visible : Visibility.Collapsed;
+        CompactAudioView.Visibility = noHud && !showDlHud && _currentState == IslandVisualState.CompactAudio ? Visibility.Visible : Visibility.Collapsed;
         ExpandedShellView.Visibility = _currentState == IslandVisualState.Expanded ? Visibility.Visible : Visibility.Collapsed;
 
         if (_currentState == IslandVisualState.Expanded)
             UpdateExpandedTabPanels();
     }
 
+    private bool IsDownloadHudShown() =>
+        _settings.ShowDownloadActivity
+        && _currentState is IslandVisualState.IdlePill or IslandVisualState.CompactAudio
+        && !_isNotifHudVisible && !_isSystemHudVisible && !_isVolumeHudVisible
+        && (_downloadService.Current != null || DateTime.UtcNow < _downloadDoneUntilUtc);
+
     private void SelectTab(int tabIndex, bool animate = false)
     {
-        int clamped = Math.Clamp(tabIndex, 0, 5);
+        int clamped = Math.Clamp(tabIndex, 0, 7);
         bool changed = clamped != _activeTab;
-        if (clamped < 5) _lastTabBeforeNotif = clamped;
+        if (clamped != 5) _lastTabBeforeNotif = clamped;
         _activeTab = clamped;
 
-        if (_activeTab != 3 && _isEditingNote)
+        if (changed && _isEditingNote)
             EndQuickNoteEditing();
 
         var activeBg = CreateFrozenBrush(Color.FromArgb(56, 255, 255, 255));
@@ -1605,12 +1659,13 @@ public partial class MainWindow : Window
         var inactiveBorder = System.Windows.Media.Brushes.Transparent;
         var inactiveFg = CreateFrozenBrush(Color.FromArgb(162, 255, 255, 255));
 
-        System.Windows.Controls.Button[] tabs = { TabMusicBtn, TabShelfBtn, TabPomodoroBtn, TabNotesBtn, TabSystemBtn };
-        for (int i = 0; i < tabs.Length; i++)
+        System.Windows.Controls.Button[] tabs = { TabMusicBtn, TabShelfBtn, TabPomodoroBtn, TabScheduleBtn, TabNotesBtn, TabAiBtn, TabSystemBtn };
+        foreach (var tab in tabs)
         {
-            tabs[i].Background = i == _activeTab ? activeBg : inactiveBg;
-            tabs[i].BorderBrush = i == _activeTab ? activeBorder : inactiveBorder;
-            tabs[i].Foreground = i == _activeTab ? activeFg : inactiveFg;
+            bool on = int.TryParse(tab.Tag?.ToString(), out int idx) && idx == _activeTab;
+            tab.Background = on ? activeBg : inactiveBg;
+            tab.BorderBrush = on ? activeBorder : inactiveBorder;
+            tab.Foreground = on ? activeFg : inactiveFg;
         }
 
         // Highlight symmetrical Bell button when Notification Center (Tab 5) is open
@@ -1643,6 +1698,8 @@ public partial class MainWindow : Window
                 2 => ExpandedPomodoroContent,
                 3 => ExpandedNotesContent,
                 4 => ExpandedSystemContent,
+                6 => ExpandedScheduleContent,
+                7 => ExpandedAiContent,
                 _ => ExpandedNotificationsContent
             };
             AnimateTabEntrance(activePanel);
@@ -1650,6 +1707,8 @@ public partial class MainWindow : Window
 
         if (_activeTab == 4)
             UpdateSystemMonitorUiAsync();
+        if (_activeTab == 6)
+            RebuildScheduleUi();
     }
 
     private static void AnimateTabEntrance(UIElement panel)
@@ -1671,6 +1730,8 @@ public partial class MainWindow : Window
         ExpandedNotesContent.Visibility = _activeTab == 3 ? Visibility.Visible : Visibility.Collapsed;
         ExpandedSystemContent.Visibility = _activeTab == 4 ? Visibility.Visible : Visibility.Collapsed;
         ExpandedNotificationsContent.Visibility = _activeTab == 5 ? Visibility.Visible : Visibility.Collapsed;
+        ExpandedScheduleContent.Visibility = _activeTab == 6 ? Visibility.Visible : Visibility.Collapsed;
+        ExpandedAiContent.Visibility = _activeTab == 7 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void OnSlowTick(object? sender, EventArgs e)
@@ -1723,6 +1784,7 @@ public partial class MainWindow : Window
         }
 
         _slowTickCounter++;
+        TickLiveActivities();
         if (_slowTickCounter % 2 == 0 && _settings.ShowAppNotifications && !_isManuallyHidden)
             _notificationService.CheckForNewNotificationsIfChanged();
         int smtcPollInterval = (_latestSmtc.HasSession && _latestSmtc.IsPlaying) ? 2 : 6;
@@ -1732,15 +1794,469 @@ public partial class MainWindow : Window
             _ = RefreshWeatherAsync(force: false);
     }
 
+    // ==================== v4.4 LIVE ACTIVITIES: PRIVACY DOTS, HEADPHONES, DOWNLOADS, SCHEDULE ====================
+
+    private void TickLiveActivities()
+    {
+        // 1. Mic / camera privacy dots (registry read ~0.2 ms)
+        if (_settings.ShowPrivacyIndicator)
+        {
+            _privacyService.Poll();
+            CameraDot.Visibility = _privacyService.CameraInUse ? Visibility.Visible : Visibility.Collapsed;
+            MicDot.Visibility = _privacyService.MicInUse ? Visibility.Visible : Visibility.Collapsed;
+            string tip = string.Join(" · ",
+                _privacyService.CameraApps.Select(a => $"{a} dùng camera")
+                    .Concat(_privacyService.MicApps.Select(a => $"{a} dùng micro")));
+            IslandShell.ToolTip = tip.Length > 0 ? tip : null;
+        }
+        else if (CameraDot.Visibility == Visibility.Visible || MicDot.Visibility == Visibility.Visible)
+        {
+            CameraDot.Visibility = Visibility.Collapsed;
+            MicDot.Visibility = Visibility.Collapsed;
+            IslandShell.ToolTip = null;
+        }
+
+        // 2. Download progress
+        if (_settings.ShowDownloadActivity)
+        {
+            _downloadService.Sample();
+            var dl = _downloadService.Current;
+            if (dl != null)
+            {
+                DownloadHudTitle.Text = dl.Count > 1 ? $"{dl.Name} (+{dl.Count - 1})" : dl.Name;
+                DownloadHudValue.Text = dl.BytesPerSec > 1024
+                    ? $"{DownloadWatcherService.FormatBytes(dl.Bytes)} · {DownloadWatcherService.FormatBytes(dl.BytesPerSec)}/s"
+                    : DownloadWatcherService.FormatBytes(dl.Bytes);
+                SetDownloadHudColors(Color.FromRgb(10, 132, 255), Color.FromRgb(100, 210, 255), done: false);
+            }
+            bool active = IsDownloadHudShown();
+            if (active != _isDownloadHudActive)
+            {
+                _isDownloadHudActive = active;
+                ApplyActiveViewVisibility();
+                AnimateToCurrentStateSize(isExpanding: false);
+            }
+        }
+
+        // 3. Schedule: iCal sync, idle subtitle, reminders
+        if (_slowTickCounter % 60 == 1)
+            _scheduleService.RefreshIcsIfNeeded(_settings.ScheduleIcsUrl);
+        if (_slowTickCounter % 5 == 0)
+            CheckScheduleReminders();
+        if (_slowTickCounter % 60 == 0 && _currentState == IslandVisualState.Expanded && _activeTab == 6)
+            RebuildScheduleUi();
+    }
+
+    private void SetDownloadHudColors(Color ring, Color text, bool done)
+    {
+        DownloadRingArc.Stroke = CreateFrozenBrush(ring);
+        DownloadRingBg.Stroke = CreateFrozenBrush(Color.FromArgb(58, ring.R, ring.G, ring.B));
+        DownloadIconPath.Stroke = CreateFrozenBrush(text);
+        DownloadHudValue.Foreground = CreateFrozenBrush(text);
+        DownloadIconPath.Data = Geometry.Parse(done ? "M 5,12.5 L 10,17.5 L 19,7" : "M 12,3 L 12,17 M 5.5,11 L 12,17.5 L 18.5,11");
+        if (done) UpdateCircularArc(DownloadRingArc, 18.0, 2.1, 1.0);
+        else UpdateCircularArc(DownloadRingArc, 18.0, 2.1, 0.3);
+    }
+
+    private void OnDownloadCompleted(string finalPath)
+    {
+        Dispatcher.BeginInvoke(() =>
+        {
+            if (!_settings.ShowDownloadActivity) return;
+            _lastCompletedDownload = finalPath;
+            _downloadDoneUntilUtc = DateTime.UtcNow.AddSeconds(4.5);
+            DownloadRingRotate.Angle = 0;
+            DownloadHudTitle.Text = Path.GetFileName(finalPath);
+            DownloadHudValue.Text = "Đã tải xong";
+            SetDownloadHudColors(Color.FromRgb(48, 209, 88), Color.FromRgb(110, 240, 150), done: true);
+            _isDownloadHudActive = IsDownloadHudShown();
+            SetTimerHighFreq(true);
+            ApplyActiveViewVisibility();
+            AnimateToCurrentStateSize(isExpanding: false);
+        });
+    }
+
+    private void DownloadHudView_MouseDown(object sender, MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+        try
+        {
+            string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
+            if (!string.IsNullOrEmpty(_lastCompletedDownload) && File.Exists(_lastCompletedDownload) && DateTime.UtcNow < _downloadDoneUntilUtc)
+                Process.Start("explorer.exe", $"/select,\"{_lastCompletedDownload}\"");
+            else
+                Process.Start("explorer.exe", $"\"{folder}\"");
+        }
+        catch { }
+    }
+
+    private void OnPrivacyUsageStarted(bool isCamera, string app)
+    {
+        Dispatcher.BeginInvoke(() =>
+        {
+            if (!_settings.ShowPrivacyIndicator) return;
+            ShowSystemLiveHud(
+                isCamera ? $"{app} đang dùng camera" : $"{app} đang dùng micro",
+                "",
+                isCamera ? Color.FromRgb(48, 209, 88) : Color.FromRgb(255, 159, 10),
+                isChargingBolt: false,
+                ringFraction: 1.0,
+                glyph: isCamera ? "\uE722" : "\uE720");
+        });
+    }
+
+    private void OnHeadsetConnected(BluetoothAudioService.HeadsetInfo info)
+    {
+        Dispatcher.BeginInvoke(() =>
+        {
+            if (!_settings.ShowBluetoothHud) return;
+            int? pct = info.BatteryPercent;
+            Color accent = pct is int p && p <= 20 ? Color.FromRgb(255, 69, 58) : Color.FromRgb(10, 132, 255);
+            ShowSystemLiveHud(
+                info.Name,
+                pct is int b ? $"{b}%" : "Đã kết nối",
+                accent,
+                isChargingBolt: false,
+                ringFraction: pct is int f ? f / 100.0 : 1.0,
+                glyph: "\uE7F6");
+        });
+    }
+
+    private List<ScheduleService.Occurrence> GetUpcomingSchedule(int days) =>
+        _scheduleService.GetUpcoming(_settings.ScheduleItems, DateTime.Now, days);
+
+    private void CheckScheduleReminders()
+    {
+        var now = DateTime.Now;
+        var upcoming = GetUpcomingSchedule(1);
+
+        // Idle home subtitle shows what's next today/tomorrow
+        var next = upcoming.FirstOrDefault(o => o.End > now);
+        if (next != null && next.Start - now < TimeSpan.FromHours(24))
+        {
+            string when = next.Start <= now ? "Đang diễn ra" : next.Start.Date == now.Date ? next.Start.ToString("HH:mm") : $"Mai {next.Start:HH:mm}";
+            ExpandedIdleSubtitle.Text = next.Kind == "Deadline" ? $"Hạn nộp: {next.Title} · {when}" : $"Tiếp theo: {next.Title} · {when}";
+        }
+
+        if (!_settings.ScheduleReminders) return;
+        int lead = Math.Clamp(_settings.ScheduleReminderMinutes, 1, 120);
+        foreach (var o in upcoming)
+        {
+            var until = o.Start - now;
+            if (until.TotalSeconds < 0 || until.TotalMinutes > lead) continue;
+            if (!_remindedScheduleKeys.Add(o.Key)) continue;
+            int mins = Math.Max(1, (int)Math.Ceiling(until.TotalMinutes));
+            bool deadline = o.Kind == "Deadline";
+            ShowSystemLiveHud(
+                deadline ? $"Hạn nộp: {o.Title}" : $"{o.Title}{(string.IsNullOrWhiteSpace(o.Location) ? "" : " · " + o.Location)}",
+                $"{mins}p nữa",
+                deadline ? Color.FromRgb(255, 55, 95) : Color.FromRgb(191, 90, 242),
+                isChargingBolt: false,
+                ringFraction: 1.0 - Math.Clamp(until.TotalMinutes / lead, 0, 1),
+                glyph: "\uE787");
+            break;
+        }
+        if (_remindedScheduleKeys.Count > 200) _remindedScheduleKeys.Clear();
+    }
+
+    private void RebuildScheduleUi()
+    {
+        var now = DateTime.Now;
+        var items = GetUpcomingSchedule(7).Take(14).ToList();
+        ScheduleListPanel.Children.Clear();
+        ScheduleEmptyHint.Visibility = items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        ScheduleCountText.Text = string.IsNullOrEmpty(_scheduleService.LastIcsStatus) || string.IsNullOrWhiteSpace(_settings.ScheduleIcsUrl)
+            ? $"{items.Count} mục · 7 ngày"
+            : $"{items.Count} mục · iCal ✓";
+
+        var viCulture = CultureInfo.GetCultureInfo("vi-VN");
+        foreach (var o in items)
+        {
+            bool deadline = o.Kind == "Deadline";
+            bool ongoing = o.Start <= now && o.End > now && !deadline;
+            Color accent = ongoing ? Color.FromRgb(48, 209, 88) : deadline ? Color.FromRgb(255, 55, 95) : Color.FromRgb(10, 132, 255);
+
+            string dayLabel = o.Start.Date == now.Date ? "Hôm nay"
+                : o.Start.Date == now.Date.AddDays(1) ? "Mai"
+                : $"{DayShort(o.Start.DayOfWeek)} {o.Start:dd/MM}";
+
+            var row = new Border
+            {
+                Background = CreateFrozenBrush(Color.FromArgb(ongoing ? (byte)34 : (byte)18, accent.R, accent.G, accent.B)),
+                BorderBrush = CreateFrozenBrush(Color.FromArgb(ongoing ? (byte)110 : (byte)40, accent.R, accent.G, accent.B)),
+                BorderThickness = new Thickness(0.8),
+                CornerRadius = new CornerRadius(10),
+                Padding = new Thickness(8, 5, 6, 5),
+                Margin = new Thickness(0, 0, 0, 5)
+            };
+            var g = new Grid();
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(46) });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            var timeCol = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            timeCol.Children.Add(new TextBlock
+            {
+                Text = o.Start.ToString("HH:mm"),
+                Foreground = CreateFrozenBrush(Color.FromRgb((byte)Math.Min(255, accent.R + 70), (byte)Math.Min(255, accent.G + 70), (byte)Math.Min(255, accent.B + 70))),
+                FontSize = 10.5,
+                FontWeight = FontWeights.Bold
+            });
+            timeCol.Children.Add(new TextBlock { Text = dayLabel, Foreground = CreateFrozenBrush(Color.FromArgb(140, 255, 255, 255)), FontSize = 9 });
+            Grid.SetColumn(timeCol, 0);
+
+            var info = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            info.Children.Add(new TextBlock
+            {
+                Text = o.Title,
+                Foreground = CreateFrozenBrush(Color.FromArgb(240, 255, 255, 255)),
+                FontSize = 10.5,
+                FontWeight = FontWeights.SemiBold,
+                TextTrimming = TextTrimming.CharacterEllipsis
+            });
+            string sub = ongoing ? "Đang học" : deadline ? "Deadline" : $"{o.Start:HH:mm}–{o.End:HH:mm}";
+            if (!string.IsNullOrWhiteSpace(o.Location)) sub += " · " + o.Location;
+            if (o.FromIcs) sub += " · iCal";
+            info.Children.Add(new TextBlock
+            {
+                Text = sub,
+                Foreground = CreateFrozenBrush(Color.FromArgb(125, 255, 255, 255)),
+                FontSize = 9,
+                TextTrimming = TextTrimming.CharacterEllipsis
+            });
+            Grid.SetColumn(info, 1);
+            g.Children.Add(timeCol);
+            g.Children.Add(info);
+
+            if (!o.FromIcs)
+            {
+                string itemId = o.Key.Split('|')[0];
+                var del = new System.Windows.Controls.Button
+                {
+                    Content = "×",
+                    Width = 16,
+                    Height = 16,
+                    FontSize = 10.5,
+                    FontWeight = FontWeights.Bold,
+                    Opacity = 0.55,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Margin = new Thickness(4, 0, 0, 0),
+                    Style = (Style)System.Windows.Application.Current.Resources["IslandIconButton"],
+                    Background = CreateFrozenBrush(Color.FromArgb(40, 255, 255, 255)),
+                    ToolTip = "Xóa (lớp hằng tuần sẽ xóa cả lịch lặp)"
+                };
+                del.Click += (_, args) =>
+                {
+                    args.Handled = true;
+                    _settings.ScheduleItems.RemoveAll(x => x.Id == itemId);
+                    SettingsService.Save(_settings);
+                    RebuildScheduleUi();
+                };
+                Grid.SetColumn(del, 2);
+                g.Children.Add(del);
+            }
+
+            row.Child = g;
+            ScheduleListPanel.Children.Add(row);
+        }
+    }
+
+    private static string DayShort(DayOfWeek d) => d == DayOfWeek.Sunday ? "CN" : $"T{(int)d + 1}";
+
+    private void UpdateScheduleKindButtons()
+    {
+        foreach (var (btn, kind) in new[] { (ScheduleKindClassBtn, "Class"), (ScheduleKindDeadlineBtn, "Deadline") })
+        {
+            bool on = _scheduleKind == kind;
+            Color c = kind == "Class" ? Color.FromRgb(10, 132, 255) : Color.FromRgb(255, 55, 95);
+            btn.Background = on ? CreateFrozenBrush(Color.FromArgb(60, c.R, c.G, c.B)) : CreateFrozenBrush(Color.FromArgb(22, 255, 255, 255));
+            btn.BorderBrush = on ? CreateFrozenBrush(Color.FromArgb(150, c.R, c.G, c.B)) : CreateFrozenBrush(Color.FromArgb(34, 255, 255, 255));
+            btn.Foreground = on ? System.Windows.Media.Brushes.White : CreateFrozenBrush(Color.FromArgb(180, 255, 255, 255));
+        }
+        ScheduleTimeBox.Tag = _scheduleKind == "Deadline" ? "Giờ 23:59" : "Giờ 7:30";
+    }
+
+    private void ScheduleKindBtn_Click(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        if (sender is System.Windows.Controls.Button b && b.Tag is string kind)
+        {
+            _scheduleKind = kind;
+            UpdateScheduleKindButtons();
+        }
+    }
+
+    private void ScheduleInput_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            e.Handled = true;
+            ScheduleAddBtn_Click(sender, new RoutedEventArgs());
+            return;
+        }
+        QuickNoteBox_PreviewKeyDown(sender, e);
+    }
+
+    private void ScheduleAddBtn_Click(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        string title = ScheduleTitleBox.Text.Trim();
+        string timeText = ScheduleTimeBox.Text.Trim();
+        if (title.Length == 0) { SetScheduleHint("Nhập tên môn / deadline trước nhé", error: true); return; }
+        if (timeText.Length == 0 && _scheduleKind == "Deadline") timeText = "23:59";
+        if (!ScheduleService.TryParseTime(timeText, out var tod)) { SetScheduleHint("Giờ chưa đúng (vd 7:30, 13h, 23:59)", error: true); return; }
+        if (!ScheduleService.TryParseDay(ScheduleDayBox.Text, out int? weekly, out DateTime? date)) { SetScheduleHint("Ngày chưa đúng (T2–T7, CN, 20/12, mai)", error: true); return; }
+
+        var item = new ScheduleItem
+        {
+            Title = title,
+            Kind = _scheduleKind,
+            Start = $"{tod.Hours:D2}:{tod.Minutes:D2}",
+            WeeklyDay = weekly,
+            Date = weekly == null ? date?.ToString("yyyy-MM-dd") : null,
+            DurationMinutes = _scheduleKind == "Deadline" ? 1 : 90
+        };
+        _settings.ScheduleItems.Add(item);
+        SettingsService.Save(_settings);
+
+        ScheduleTitleBox.Text = "";
+        ScheduleTimeBox.Text = "";
+        ScheduleDayBox.Text = "";
+        string when = weekly is int w ? $"mỗi {DayShort((DayOfWeek)w)}" : date?.ToString("dd/MM") ?? "";
+        SetScheduleHint($"Đã thêm ✓ {title} · {item.Start} {when}", error: false);
+        RebuildScheduleUi();
+        CheckScheduleReminders();
+    }
+
+    private void SetScheduleHint(string text, bool error)
+    {
+        ScheduleFormHint.Text = text;
+        ScheduleFormHint.Foreground = CreateFrozenBrush(error ? Color.FromRgb(255, 105, 97) : Color.FromRgb(110, 240, 150));
+    }
+
+    // ==================== v4.4 QUICK AI (GEMINI) ====================
+
+    private void AiInputBox_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && (Keyboard.Modifiers & ModifierKeys.Shift) == 0)
+        {
+            e.Handled = true;
+            _ = SendAiAsync();
+            return;
+        }
+        QuickNoteBox_PreviewKeyDown(sender, e);
+    }
+
+    private void AiSendBtn_Click(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        _ = SendAiAsync();
+    }
+
+    private async Task SendAiAsync()
+    {
+        string prompt = AiInputBox.Text.Trim();
+        if (prompt.Length == 0 || _aiCts != null) return;
+
+        AiInputBox.Text = "";
+        _aiCts = new CancellationTokenSource();
+        var ct = _aiCts.Token;
+        AiSendBtn.IsEnabled = false;
+        AiStatusText.Text = "đang trả lời...";
+        AiAnswerText.Foreground = CreateFrozenBrush(Color.FromArgb(235, 255, 255, 255));
+        string header = $"› {prompt}\n\n";
+        AiAnswerText.Text = header;
+        var sb = new System.Text.StringBuilder();
+
+        try
+        {
+            string key = GeminiService.Unprotect(_settings.GeminiApiKeyProtected);
+            string answer = await _geminiService.AskAsync(key, _settings.GeminiModel, prompt, delta =>
+            {
+                lock (sb) sb.Append(delta);
+                Dispatcher.BeginInvoke(() =>
+                {
+                    string text;
+                    lock (sb) text = sb.ToString();
+                    AiAnswerText.Text = header + CleanMarkdown(text);
+                    AiAnswerScroll.ScrollToEnd();
+                });
+            }, ct);
+            _lastAiAnswer = CleanMarkdown(answer);
+            AiAnswerText.Text = header + _lastAiAnswer;
+            AiStatusText.Text = "";
+        }
+        catch (OperationCanceledException)
+        {
+            AiStatusText.Text = "";
+        }
+        catch (Exception ex)
+        {
+            AiAnswerText.Text = header + (ex is InvalidOperationException ? ex.Message : "Không kết nối được Gemini: " + ex.Message);
+            AiAnswerText.Foreground = CreateFrozenBrush(Color.FromRgb(255, 140, 130));
+            AiStatusText.Text = "lỗi";
+        }
+        finally
+        {
+            _aiCts?.Dispose();
+            _aiCts = null;
+            AiSendBtn.IsEnabled = true;
+        }
+    }
+
+    /// <summary>Strips the noisiest markdown so answers read cleanly in a plain TextBlock.</summary>
+    private static string CleanMarkdown(string s)
+    {
+        s = System.Text.RegularExpressions.Regex.Replace(s, @"\*\*(.+?)\*\*", "$1");
+        s = System.Text.RegularExpressions.Regex.Replace(s, @"(?m)^#{1,6}\s*", "");
+        s = System.Text.RegularExpressions.Regex.Replace(s, @"(?m)^\s*[\*\-]\s+", "• ");
+        s = s.Replace("```", "");
+        return s;
+    }
+
+    private void AiCopyBtn_Click(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        if (string.IsNullOrWhiteSpace(_lastAiAnswer)) return;
+        try
+        {
+            System.Windows.Clipboard.SetText(_lastAiAnswer);
+            AiStatusText.Text = "đã copy ✓";
+        }
+        catch { }
+    }
+
+    private void AiClearBtn_Click(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        _aiCts?.Cancel();
+        _geminiService.ClearHistory();
+        _lastAiAnswer = "";
+        AiStatusText.Text = "";
+        AiAnswerText.Foreground = CreateFrozenBrush(Color.FromArgb(235, 255, 255, 255));
+        AiAnswerText.Text = "Hỏi bất cứ điều gì: giải bài, dịch nhanh, giải thích code...";
+    }
+
     // ==================== QUICK NOTES & CLIPBOARD HISTORY ====================
 
-    private void QuickNoteBox_PreviewMouseDown(object sender, MouseButtonEventArgs e)
+    private void QuickNoteBox_PreviewMouseDown(object sender, MouseButtonEventArgs e) => BeginIslandTextEditing(QuickNoteBox);
+
+    private void IslandInput_PreviewMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is System.Windows.Controls.TextBox tb) BeginIslandTextEditing(tb);
+    }
+
+    /// <summary>
+    /// Island windows are WS_EX_NOACTIVATE (never steal focus). Typing into any island TextBox
+    /// temporarily allows keyboard focus; it is restored when editing ends.
+    /// </summary>
+    private void BeginIslandTextEditing(System.Windows.Controls.TextBox box)
     {
         _isEditingNote = true;
         _noteTypedSinceFocus = false;
         _noteIdleCollapseTimer.Stop();
         NativeWindowHelper.SetAllowKeyboardFocus(this, allowFocus: true);
-        QuickNoteBox.Focus();
+        box.Focus();
     }
 
     private void QuickNoteBox_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
@@ -1764,6 +2280,8 @@ public partial class MainWindow : Window
 
     private void QuickNoteBox_LostKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
     {
+        // Moving focus between island text boxes (e.g. Title -> Time) keeps editing mode alive
+        if (e.NewFocus is DependencyObject next && IsInsideElement(next, IslandShell)) return;
         EndQuickNoteEditing(collapseImmediately: false);
     }
 
@@ -1774,7 +2292,7 @@ public partial class MainWindow : Window
         _isEditingNote = false;
         _noteTypedSinceFocus = false;
 
-        if (QuickNoteBox.IsKeyboardFocused)
+        if (Keyboard.FocusedElement is DependencyObject focused && IsInsideElement(focused, IslandShell))
             Keyboard.ClearFocus();
 
         NativeWindowHelper.SetAllowKeyboardFocus(this, allowFocus: false);
@@ -2934,6 +3452,8 @@ public partial class MainWindow : Window
                 || IsInsideElement(dep, ShelfItemsPanel)
                 || IsInsideElement(dep, QuickNoteBox)
                 || IsInsideElement(dep, ClipboardListPanel)
+                || IsInsideElement(dep, ExpandedScheduleContent)
+                || IsInsideElement(dep, ExpandedAiContent)
                 || IsInsideElement(dep, NotifHistoryPanel)
                 || IsInsideElement(dep, NotificationHudView))
             {
@@ -3030,7 +3550,7 @@ public partial class MainWindow : Window
 
     private void IslandShell_MouseWheel(object sender, MouseWheelEventArgs e)
     {
-        if (_currentState == IslandVisualState.Expanded && (_activeTab == 1 || _activeTab == 3 || _activeTab == 5))
+        if (_currentState == IslandVisualState.Expanded && (_activeTab == 1 || _activeTab == 3 || _activeTab == 5 || _activeTab == 6 || _activeTab == 7))
             return;
 
         float delta = e.Delta > 0 ? 0.04f : -0.04f;
@@ -3197,6 +3717,11 @@ public partial class MainWindow : Window
         _youtubeThumb.ThumbnailReady -= OnYouTubeThumbnailReady;
         _notificationService.NotificationReceived -= OnAppNotificationReceived;
         _notificationService.Dispose();
+        _aiCts?.Cancel();
+        _bluetoothService.Dispose();
+        _downloadService.Dispose();
+        _scheduleService.Dispose();
+        _geminiService.Dispose();
         _clipboardService.Dispose();
         _youtubeThumb.Dispose();
         _mediaService.Dispose();

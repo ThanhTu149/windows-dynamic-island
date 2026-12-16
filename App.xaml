@@ -1,4 +1,4 @@
-<Application x:Class="WindowsDynamicIsland.App"
+﻿<Application x:Class="WindowsDynamicIsland.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              ShutdownMode="OnExplicitShutdown">
@@ -217,7 +217,7 @@
             </Setter>
         </Style>
 
-        <!-- Apple Blue Translucent Accent Pill (Height=24, CornerRadius=12 => Tab 1 '+ Thêm') -->
+        <!-- Apple Blue Translucent Accent Pill (Height=24, CornerRadius=12 => Tab 1 '+ ThÃªm') -->
         <Style x:Key="BlueAccentPillButton" TargetType="Button">
             <Setter Property="Height" Value="24"/>
             <Setter Property="Background" Value="#3E0A84FF"/>
@@ -297,7 +297,7 @@
             </Setter>
         </Style>
 
-        <!-- Subtle Text Link Button (Tab 3 red 'Xóa') -->
+        <!-- Subtle Text Link Button (Tab 3 red 'XÃ³a') -->
         <Style x:Key="TextLinkButton" TargetType="Button">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="Foreground" Value="#FFFF453A"/>
@@ -323,6 +323,44 @@
             </Setter>
         </Style>
 
+        <!-- Island text input with placeholder (placeholder text goes in Tag) -->
+        <Style x:Key="IslandInputBox" TargetType="TextBox">
+            <Setter Property="Height" Value="28"/>
+            <Setter Property="Background" Value="#14FFFFFF"/>
+            <Setter Property="BorderBrush" Value="#24FFFFFF"/>
+            <Setter Property="BorderThickness" Value="0.8"/>
+            <Setter Property="Foreground" Value="#F2FFFFFF"/>
+            <Setter Property="CaretBrush" Value="#FF64D2FF"/>
+            <Setter Property="SelectionBrush" Value="#660A84FF"/>
+            <Setter Property="FontFamily" Value="{StaticResource AppFont}"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Padding" Value="9,0"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="9">
+                            <Grid Margin="{TemplateBinding Padding}">
+                                <TextBlock x:Name="Ph" Text="{TemplateBinding Tag}" Foreground="#66FFFFFF" FontSize="{TemplateBinding FontSize}"
+                                           VerticalAlignment="{TemplateBinding VerticalContentAlignment}" IsHitTestVisible="False"
+                                           TextTrimming="CharacterEllipsis" Visibility="Collapsed"/>
+                                <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="Text" Value="">
+                                <Setter TargetName="Ph" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#AA0A84FF"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <!-- Apple Liquid Glass Full-Pill Capsule Tab Button (Height=22, CornerRadius=11 => 100% straight horizontal edges) -->
         <Style x:Key="IslandTabButton" TargetType="Button">
             <Setter Property="Height" Value="22"/>
@@ -336,7 +374,7 @@
             <Setter Property="FontFamily" Value="{StaticResource AppFont}"/>
             <Setter Property="FontSize" Value="10.5"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Padding" Value="11,0"/>
+            <Setter Property="Padding" Value="8,0"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
@@ -564,3 +602,4 @@
         </Style>
     </Application.Resources>
 </Application>
+
