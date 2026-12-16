@@ -45,7 +45,34 @@ public sealed class AudioSpectrumService : IDisposable
     private MMDevice? _captureDevice;
     private string? _activeDeviceId;
     private DateTime _lastDeviceCheckUtc = DateTime.MinValue;
+    private readonly object _captureLock = new();
+    private volatile bool _captureEnabled = true;
     private bool _disposed;
+
+    public bool IsCaptureEnabled => _captureEnabled;
+
+    /// <summary>
+    /// Sleeps the WASAPI loopback capture thread entirely during long silence (0 audio callbacks, 0 CPU),
+    /// and wakes it instantly when sound returns.
+    /// </summary>
+    public void SetCaptureEnabled(bool enabled)
+    {
+        if (_disposed || enabled == _captureEnabled) return;
+        _captureEnabled = enabled;
+        if (enabled)
+        {
+            _lastDeviceCheckUtc = DateTime.MinValue;
+            _ = Task.Run(TryStartCapture);
+        }
+        else
+        {
+            _ = Task.Run(() => { lock (_captureLock) StopCapture(); });
+            Array.Clear(_smoothedBands);
+            Array.Clear(_prevMag);
+            _beatPunch = 0;
+            _smoothedSubBass = 0;
+        }
+    }
 
     public bool IsReceivingAudio => (DateTime.UtcNow - _lastNonSilentUtc).TotalMilliseconds < 180;
 
@@ -76,7 +103,7 @@ public sealed class AudioSpectrumService : IDisposable
 
     public void EnsureDefaultDevice()
     {
-        if (_disposed) return;
+        if (_disposed || !_captureEnabled) return;
         if ((DateTime.UtcNow - _lastDeviceCheckUtc).TotalSeconds < 3.0) return;
         _lastDeviceCheckUtc = DateTime.UtcNow;
 
@@ -94,7 +121,16 @@ public sealed class AudioSpectrumService : IDisposable
 
     private void TryStartCapture()
     {
-        if (_disposed) return;
+        if (_disposed || !_captureEnabled) return;
+        lock (_captureLock)
+        {
+            if (!_captureEnabled) return;
+            TryStartCaptureCore();
+        }
+    }
+
+    private void TryStartCaptureCore()
+    {
         StopCapture();
 
         try

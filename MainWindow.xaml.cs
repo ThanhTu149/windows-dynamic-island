@@ -77,6 +77,9 @@ public partial class MainWindow : Window
     private string _loadedIdleWallpaperPath = "";
     private bool _idleWallpaperIsVideo;
     private bool _isVideoPlaying;
+    private DateTime _videoPausedAtUtc = DateTime.MinValue;
+    private DateTime _lastWorkingSetTrimUtc = DateTime.MinValue;
+    private SolidColorBrush? _tuckedBrush;
     private BitmapSource? _youtubeHdBackdrop;
     private string _youtubeHdTrackKey = "";
 
@@ -433,6 +436,25 @@ public partial class MainWindow : Window
         if (ext is ".mp4" or ".wmv" or ".mov" or ".avi" or ".gif")
         {
             _idleWallpaperIsVideo = true;
+            // Static poster frame (same-name .png/.jpg) shown in the collapsed pill so the video decoder can sleep
+            string png = Path.ChangeExtension(path, ".png");
+            string jpg = Path.ChangeExtension(path, ".jpg");
+            string poster = File.Exists(png) ? png : File.Exists(jpg) ? jpg : "";
+            if (poster.Length > 0)
+            {
+                try
+                {
+                    var pbmp = new BitmapImage();
+                    pbmp.BeginInit();
+                    pbmp.CacheOption = BitmapCacheOption.OnLoad;
+                    pbmp.DecodePixelWidth = 320;
+                    pbmp.UriSource = new Uri(poster, UriKind.Absolute);
+                    pbmp.EndInit();
+                    pbmp.Freeze();
+                    _idleWallpaperImage = pbmp;
+                }
+                catch { _idleWallpaperImage = null; }
+            }
             try
             {
                 BackdropVideoPlayer.Source = new Uri(path, UriKind.Absolute);
@@ -475,6 +497,7 @@ public partial class MainWindow : Window
     private void PlayBackdropVideo()
     {
         if (!_idleWallpaperIsVideo || string.IsNullOrEmpty(_loadedIdleWallpaperPath) || Visibility != Visibility.Visible) return;
+        _videoPausedAtUtc = DateTime.MinValue;
         BackdropVideoPlayer.Visibility = Visibility.Visible;
         if (BackdropVideoPlayer.Source == null)
         {
@@ -487,8 +510,24 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>
+    /// Pauses (keeps decoder warm for instant resume on hover). The slow timer fully releases
+    /// the decoder after 45s of being paused so idle RAM drops back down.
+    /// </summary>
+    private void PauseBackdropVideo()
+    {
+        if (_isVideoPlaying)
+        {
+            _isVideoPlaying = false;
+            try { BackdropVideoPlayer.Pause(); } catch { }
+            _videoPausedAtUtc = DateTime.UtcNow;
+        }
+        BackdropVideoPlayer.Visibility = Visibility.Collapsed;
+    }
+
     private void StopBackdropVideo()
     {
+        _videoPausedAtUtc = DateTime.MinValue;
         if (_isVideoPlaying || BackdropVideoPlayer.Source != null)
         {
             _isVideoPlaying = false;
@@ -890,6 +929,9 @@ public partial class MainWindow : Window
             CheckHardwareVolumeChange();
 
         float rawPeak = _audioService.GetMasterPeak();
+        // Wake the sleeping WASAPI loopback capture the instant real sound returns
+        if (!_spectrumService.IsCaptureEnabled && !_cachedMasterMuted && rawPeak > 0.002f)
+            _spectrumService.SetCaptureEnabled(true);
         bool isPlayingAudio = (!_cachedMasterMuted && rawPeak > 0.002f)
                               || (!_cachedMasterMuted && _spectrumService.IsReceivingAudio);
         if (isPlayingAudio) _lastAudioPeakAt = DateTime.UtcNow;
@@ -973,7 +1015,10 @@ public partial class MainWindow : Window
         {
             Color tc = isPlayingAudio ? GetEffectiveAccentColor() : Color.FromArgb(140, 255, 255, 255);
             double boost = isPlayingAudio ? Math.Clamp(0.55 + _spectrumService.SubBassPunch * 0.45, 0.55, 1.0) : 0.55;
-            TuckedAccentBar.Background = CreateFrozenBrush(Color.FromArgb((byte)(boost * 255), tc.R, tc.G, tc.B));
+            _tuckedBrush ??= new SolidColorBrush();
+            _tuckedBrush.Color = Color.FromArgb((byte)(boost * 255), tc.R, tc.G, tc.B);
+            if (!ReferenceEquals(TuckedAccentBar.Background, _tuckedBrush))
+                TuckedAccentBar.Background = _tuckedBrush;
         }
 
         if (_animTickCounter % 4 == 0 && _currentState == IslandVisualState.Expanded && _activeTab == 0 && HasActiveAudioOrMedia())
@@ -1366,8 +1411,10 @@ public partial class MainWindow : Window
         ImageSource? mediaBackdrop = mediaActive
             ? ((_settings.LiveVideoBackdrop && _youtubeHdBackdrop != null) ? _youtubeHdBackdrop : _latestSmtc.Thumbnail)
             : null;
-        bool useIdleVideo = mediaBackdrop == null && _settings.ShowIdleWallpaper && _idleWallpaperIsVideo && Visibility == Visibility.Visible;
-        bool useIdleImage = mediaBackdrop == null && _settings.ShowIdleWallpaper && !_idleWallpaperIsVideo && _idleWallpaperImage != null;
+        // Video decoder only runs while the card is Expanded; collapsed pill shows the static poster (0% decode CPU)
+        bool useIdleVideo = mediaBackdrop == null && _settings.ShowIdleWallpaper && _idleWallpaperIsVideo
+                            && Visibility == Visibility.Visible && _currentState == IslandVisualState.Expanded;
+        bool useIdleImage = mediaBackdrop == null && !useIdleVideo && _settings.ShowIdleWallpaper && _idleWallpaperImage != null;
 
         if (mediaBackdrop != null)
         {
@@ -1384,7 +1431,7 @@ public partial class MainWindow : Window
         }
         else if (useIdleImage)
         {
-            StopBackdropVideo();
+            PauseBackdropVideo();
             BackdropArtImage.Visibility = Visibility.Visible;
             if (!ReferenceEquals(BackdropArtImage.Source, _idleWallpaperImage))
                 BackdropArtImage.Source = _idleWallpaperImage;
@@ -1658,6 +1705,22 @@ public partial class MainWindow : Window
 
         _isTopBrowserActive = _settings.TopTabDodgeMode == "AutoTuck" && NativeWindowHelper.IsForegroundTopTabbedBrowser(this);
         EvaluateVisualState();
+
+        // ---- Idle resource reclaim ----
+        bool smtcPlaying = _latestSmtc.HasSession && _latestSmtc.IsPlaying;
+        bool recentSound = (DateTime.UtcNow - _lastAudioPeakAt).TotalSeconds < 12;
+        if (!smtcPlaying && !recentSound && _spectrumService.IsCaptureEnabled)
+            _spectrumService.SetCaptureEnabled(false);
+
+        if (_videoPausedAtUtc != DateTime.MinValue && (DateTime.UtcNow - _videoPausedAtUtc).TotalSeconds > 45)
+            StopBackdropVideo(); // release Media Foundation decoder RAM
+
+        if (_currentState != IslandVisualState.Expanded && !smtcPlaying && !recentSound && !_isVideoPlaying
+            && (DateTime.UtcNow - _lastWorkingSetTrimUtc).TotalMinutes > 5)
+        {
+            _lastWorkingSetTrimUtc = DateTime.UtcNow;
+            NativeWindowHelper.TrimWorkingSet();
+        }
 
         _slowTickCounter++;
         if (_slowTickCounter % 2 == 0 && _settings.ShowAppNotifications && !_isManuallyHidden)

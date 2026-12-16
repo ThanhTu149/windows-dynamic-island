@@ -72,6 +72,26 @@ public static class NativeWindowHelper
 
     public static bool IsAltKeyPressed() => (GetAsyncKeyState(VK_MENU) & 0x8000) != 0;
 
+    [DllImport("kernel32.dll")]
+    private static extern IntPtr GetCurrentProcess();
+
+    [DllImport("psapi.dll")]
+    private static extern bool EmptyWorkingSet(IntPtr hProcess);
+
+    /// <summary>
+    /// Compacts managed heap and returns cold pages to Windows while the island sits idle.
+    /// </summary>
+    public static void TrimWorkingSet()
+    {
+        try
+        {
+            System.Runtime.GCSettings.LargeObjectHeapCompactionMode = System.Runtime.GCLargeObjectHeapCompactionMode.CompactOnce;
+            GC.Collect(2, GCCollectionMode.Optimized, blocking: false, compacting: true);
+            EmptyWorkingSet(GetCurrentProcess());
+        }
+        catch { }
+    }
+
     /// <summary>
     /// Toggles Win32 WS_EX_TRANSPARENT so mouse clicks pass straight through Dynamic Island to tabs underneath.
     /// </summary>
