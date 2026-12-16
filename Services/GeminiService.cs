@@ -63,11 +63,12 @@ public sealed class GeminiService : IDisposable
         if (string.IsNullOrWhiteSpace(apiKey))
             throw new InvalidOperationException("Chưa có Gemini API key. Mở ⚙️ Cài đặt → mục AI để dán key (lấy miễn phí tại aistudio.google.com/apikey).");
 
-        string useModel = _resolvedModel ?? (string.IsNullOrWhiteSpace(model) ? "gemini-flash-latest" : model.Trim());
+        string useModel = _resolvedModel ?? (string.IsNullOrWhiteSpace(model) ? "gemini-flash-lite-latest" : model.Trim());
         var body = BuildBody(prompt);
 
         var sb = new StringBuilder();
-        HttpResponseMessage resp = await SendAsync(apiKey, useModel, body, ct);
+        bool usedFallback = false;
+        HttpResponseMessage resp = await SendWithFallbackAsync(apiKey, useModel, body, ct, m => { useModel = m; usedFallback = true; });
 
         // Model name unknown/retired -> discover a current Flash model automatically and retry once
         if (resp.StatusCode == System.Net.HttpStatusCode.NotFound)
@@ -88,7 +89,7 @@ public sealed class GeminiService : IDisposable
                 throw new InvalidOperationException(FriendlyError((int)resp.StatusCode, err));
             }
 
-            _resolvedModel = useModel;
+            if (!usedFallback) _resolvedModel = useModel; // keep trying the preferred model next time
             using var stream = await resp.Content.ReadAsStreamAsync(ct);
             using var reader = new StreamReader(stream, Encoding.UTF8);
             string? line;
@@ -111,6 +112,34 @@ public sealed class GeminiService : IDisposable
         _history.Add(("model", answer));
         while (_history.Count > MaxHistoryTurns * 2) _history.RemoveAt(0);
         return answer;
+    }
+
+    private const string LiteModel = "gemini-flash-lite-latest";
+    private const string FlashModel = "gemini-flash-latest";
+
+    /// <summary>
+    /// Sends to the preferred model; if it is overloaded (429/500/503) or does not answer within 20s,
+    /// retries once on the lighter Flash-Lite model, which is usually instantly available.
+    /// </summary>
+    private async Task<HttpResponseMessage> SendWithFallbackAsync(string apiKey, string model, string body,
+        CancellationToken ct, Action<string> onFallback)
+    {
+        HttpResponseMessage? resp = null;
+        try
+        {
+            using var headerCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            headerCts.CancelAfter(TimeSpan.FromSeconds(20));
+            resp = await SendAsync(apiKey, model, body, headerCts.Token);
+            int code = (int)resp.StatusCode;
+            if (code != 429 && code != 500 && code != 503) return resp;
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { }
+        catch (HttpRequestException) when (!ct.IsCancellationRequested) { }
+
+        string fallback = model.Equals(LiteModel, StringComparison.OrdinalIgnoreCase) ? FlashModel : LiteModel;
+        resp?.Dispose();
+        onFallback(fallback);
+        return await SendAsync(apiKey, fallback, body, ct);
     }
 
     private async Task<HttpResponseMessage> SendAsync(string apiKey, string model, string body, CancellationToken ct)

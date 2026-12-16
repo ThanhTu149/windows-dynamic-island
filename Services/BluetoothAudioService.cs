@@ -56,24 +56,53 @@ public sealed class BluetoothAudioService : IMMNotificationClient, IDisposable
         if (_disposed || flow != DataFlow.Render || role != Role.Multimedia) return;
         if (string.IsNullOrEmpty(defaultDeviceId) || defaultDeviceId == _lastDefaultId) return;
         _lastDefaultId = defaultDeviceId;
+        AnnounceLater(defaultDeviceId, 1200);
+    }
 
-        string id = defaultDeviceId;
+    /// <summary>
+    /// Fires the moment a Bluetooth headset connects: its audio endpoints switch to Active
+    /// even when Windows does not make it the default output.
+    /// </summary>
+    public void OnDeviceStateChanged(string deviceId, DeviceState newState)
+    {
+        if (_disposed || newState != DeviceState.Active || string.IsNullOrEmpty(deviceId)) return;
+        AnnounceLater(deviceId, 2000);
+    }
+
+    private readonly object _announceLock = new();
+    private string _lastAnnouncedName = "";
+    private DateTime _lastAnnouncedAt = DateTime.MinValue;
+
+    private void AnnounceLater(string deviceId, int delayMs)
+    {
         Task.Run(async () =>
         {
             // Give the BT stack a moment to publish the battery level of the freshly connected headset
-            await Task.Delay(1200);
+            await Task.Delay(delayMs);
+            if (_disposed) return;
             try
             {
                 using var en = new MMDeviceEnumerator();
-                using var dev = en.GetDevice(id);
+                using var dev = en.GetDevice(deviceId);
+                if (dev.State != DeviceState.Active) return;
                 var info = MatchHeadset(dev.FriendlyName);
-                if (info != null) HeadsetConnected?.Invoke(info);
+                if (info == null) return;
+
+                // A headset exposes several endpoints (stereo + hands-free, render + capture) that all
+                // activate together; announce it only once per connection.
+                lock (_announceLock)
+                {
+                    if (info.Name.Equals(_lastAnnouncedName, StringComparison.OrdinalIgnoreCase)
+                        && (DateTime.UtcNow - _lastAnnouncedAt).TotalSeconds < 20) return;
+                    _lastAnnouncedName = info.Name;
+                    _lastAnnouncedAt = DateTime.UtcNow;
+                }
+                HeadsetConnected?.Invoke(info);
             }
             catch { }
         });
     }
 
-    public void OnDeviceStateChanged(string deviceId, DeviceState newState) { }
     public void OnDeviceAdded(string pwstrDeviceId) { }
     public void OnDeviceRemoved(string deviceId) { }
     public void OnPropertyValueChanged(string pwstrDeviceId, PropertyKey key) { }
